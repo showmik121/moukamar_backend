@@ -138,3 +138,11 @@ SESSION_COOKIE_AGE = 60 * 60 * 24 * 7  # ৭ দিন
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Lax'
 CSRF_COOKIE_SAMESITE = 'Lax'
+
+# HTTPS proxy-র (যেমন Coolify-র Traefik) পেছনে চললে USE_HTTPS=True দিন।
+# proxy জানায় আসল request https ছিল কিনা, আর cookie শুধু https-এ যায়।
+# লোকাল কম্পিউটারে (http) এটা বন্ধ থাকে, নইলে লগ ইন cookie বসবে না।
+if os.environ.get('USE_HTTPS', '').lower() in ('1', 'true', 'yes'):
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
