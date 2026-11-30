@@ -14,8 +14,19 @@ if not exist ".venv\Scripts\python.exe" (
     pip install -r requirements.txt pymysql
 )
 
+if not exist ".env" (
+    echo [!] .env ফাইল তৈরি করা হচ্ছে...
+    (
+        echo DB_NAME=moukhamar_db
+        echo DB_USER=root
+        echo DB_PASSWORD=1234
+        echo DB_HOST=127.0.0.1
+        echo DB_PORT=3306
+    ) > .env
+)
+
 echo [✓] ডাটাবেজ মাইগ্রেশন প্রস্তুত করা হচ্ছে...
-.venv\Scripts\python.exe manage.py makemigrations accounts farms alerts community reference >nul 2>&1
+.venv\Scripts\python.exe manage.py makemigrations >nul 2>&1
 
 echo [✓] ডাটাবেজ টেবিল আপডেট করা হচ্ছে...
 .venv\Scripts\python.exe manage.py migrate

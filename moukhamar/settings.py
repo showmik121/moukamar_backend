@@ -25,7 +25,7 @@ load_env()
 SECRET_KEY = os.environ.get('SECRET_KEY', 'moukhamar-django-insecure-dev-key')
 DEBUG = os.environ.get('DEBUG', 'True').lower() in ('1', 'true', 'yes')
 ALLOWED_HOSTS = [h.strip() for h in
-                 os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if h.strip()]
+                 os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1,testserver,*').split(',') if h.strip()]
 
 # frontend ফোল্ডার — Django নিজেই HTML/CSS/JS পরিবেশন করে, যাতে অ্যাপ আর
 # API একই origin-এ থাকে। তাহলে session cookie আর CSRF token দুটোই কাজ করে
