@@ -61,6 +61,24 @@ class HiveListCreate(generics.ListCreateAPIView):
         return qs
 
 
+class NextHiveCodeView(APIView):
+    """GET /api/hives/next-code/ — পরবর্তী অনন্য বক্স কোড (যেমন MK-011) তৈরি করে।"""
+
+    def get(self, request):
+        import re
+        existing_codes = Hive.objects.values_list('code', flat=True)
+        max_num = 0
+        for c in existing_codes:
+            m = re.search(r'\d+', c or '')
+            if m:
+                try:
+                    max_num = max(max_num, int(m.group(0)))
+                except ValueError:
+                    pass
+        next_code = f'MK-{max_num + 1:03d}'
+        return Response({'code': next_code})
+
+
 class HiveDetail(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = HiveSerializer
     lookup_field = 'code'

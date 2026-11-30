@@ -3,7 +3,7 @@ from django.urls import path
 from .views import (DashboardView, FarmDetail, FarmHiveSummary, FarmListCreate,
                     HarvestListCreate, HiveDetail, HiveEventList, HiveListCreate,
                     HiveStatusView, InspectionListCreate, MonthlyHoneyView,
-                    MoveHiveView, QueenListCreate, RemindOverdueView,
+                    MoveHiveView, NextHiveCodeView, QueenListCreate, RemindOverdueView,
                     SeasonReportView)
 
 urlpatterns = [
@@ -12,9 +12,10 @@ urlpatterns = [
     path('farms/summary/', FarmHiveSummary.as_view()),
     path('farms/<int:pk>/', FarmDetail.as_view()),
     path('hives/', HiveListCreate.as_view()),
-    # status/ আর remind-overdue/ কে <str:code>-এর আগে রাখতে হবে, নাহলে
+    # status/, next-code/ আর remind-overdue/ কে <str:code>-এর আগে রাখতে হবে, নাহলে
     # এগুলো বাক্সের কোড হিসেবে ধরা পড়বে
     path('hives/status/', HiveStatusView.as_view()),
+    path('hives/next-code/', NextHiveCodeView.as_view()),
     path('hives/remind-overdue/', RemindOverdueView.as_view()),
     path('hives/<str:code>/', HiveDetail.as_view()),
     path('hives/<str:code>/events/', HiveEventList.as_view()),

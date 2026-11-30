@@ -113,6 +113,7 @@ class HiveSerializer(serializers.ModelSerializer):
 
     species_name = serializers.CharField(source='species.name', read_only=True)
     species = serializers.CharField(write_only=True, required=False)
+    code = serializers.CharField(max_length=20, required=False, allow_blank=True)
     farm_name = serializers.CharField(source='farm.name', read_only=True)
     queen = serializers.SerializerMethodField()
     queenAge = serializers.SerializerMethodField()
@@ -146,6 +147,16 @@ class HiveSerializer(serializers.ModelSerializer):
             return None
         return (timezone.localdate() - latest.inspect_date).days
 
+    def validate_code(self, value):
+        code = (value or '').strip()
+        if code:
+            qs = Hive.objects.filter(code__iexact=code)
+            if self.instance:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                raise serializers.ValidationError('এই কোডের বাক্স ইতিমধ্যে আছে, অন্য কোড ব্যবহার করুন')
+        return code
+
     def validate_farm(self, farm):
         """শুধু নিজের খামারে বাক্স রাখা যায়।
 
@@ -165,6 +176,23 @@ class HiveSerializer(serializers.ModelSerializer):
     def create(self, validated):
         if 'species' not in validated or not validated.get('species'):
             raise serializers.ValidationError({'species': 'মৌমাছির প্রজাতি দিন'})
+
+        # কোড না দিলে স্বয়ংক্রিয়ভাবে পরবর্তী অনন্য কোড তৈরি (যেমন MK-011)
+        code = (validated.get('code') or '').strip()
+        if not code:
+            import re
+            existing_codes = Hive.objects.values_list('code', flat=True)
+            max_num = 0
+            for c in existing_codes:
+                m = re.search(r'\d+', c or '')
+                if m:
+                    try:
+                        max_num = max(max_num, int(m.group(0)))
+                    except ValueError:
+                        pass
+            code = f'MK-{max_num + 1:03d}'
+            validated['code'] = code
+
         return Hive.objects.create(**self._species(validated))
 
     def update(self, hive, validated):
