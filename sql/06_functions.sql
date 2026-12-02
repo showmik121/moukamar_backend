@@ -190,7 +190,15 @@ END $$
 -- ---------------------------------------------------------------------
 -- ৭. fn_is_dearth_month — এই মাসে ফুল কম কিনা
 -- ---------------------------------------------------------------------
--- calendar.html-এর "ফুল কম মৌসুম" — flora_blooms junction দেখে বলে।
+-- calendar.html-এর "ফুল কম মৌসুম"। প্রতিটা ফুলের ফোটার সময় flora-র
+-- দুটো কলামে: bloom_from থেকে bloom_to (আগে flora_blooms junction-এ
+-- মাস ধরে ধরে আলাদা সারি ছিল)।
+--
+-- সাবধান — সময়টা বছর পেরোতে পারে। সরিষা ১২ → ২, মানে ডিসেম্বর,
+-- জানুয়ারি, ফেব্রুয়ারি। তখন from > to, আর সাধারণ BETWEEN কাজ করে না।
+-- তাই দুই রকম শর্ত:
+--   from <= to  →  from ≤ মাস ≤ to              (যেমন ৬ → ৯)
+--   from >  to  →  মাস ≥ from অথবা মাস ≤ to       (যেমন ১২ → ২)
 DROP FUNCTION IF EXISTS fn_is_dearth_month $$
 
 CREATE FUNCTION fn_is_dearth_month(p_month TINYINT)
@@ -201,9 +209,11 @@ BEGIN
 
     SELECT COUNT(*) INTO v_count
       FROM flora f
-      JOIN flora_blooms fb ON fb.flora_id = f.id
-     WHERE fb.month_id = p_month
-       AND f.is_dearth = 1;
+     WHERE f.is_dearth = 1
+       AND (   (f.bloom_from <= f.bloom_to
+                AND p_month BETWEEN f.bloom_from AND f.bloom_to)
+            OR (f.bloom_from > f.bloom_to
+                AND (p_month >= f.bloom_from OR p_month <= f.bloom_to)));
 
     RETURN IF(v_count > 0, 1, 0);
 END $$

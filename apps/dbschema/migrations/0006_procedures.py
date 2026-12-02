@@ -2,6 +2,8 @@
 
 transaction, SIGNAL, EXIT HANDLER, CURSOR, SAVEPOINT আর OUT প্যারামিটার —
 সবগুলোই আসল কাজে ব্যবহার হয়েছে, দেখানোর জন্য আলাদা করে নয়।
+
+এখন এটা sql/legacy/-এর হিমায়িত কপি পড়ে (পুরনো ৩০ টেবিলের জন্য লেখা), নতুন ১৫ টেবিলের SQL চালায় 0013_rebuild।
 """
 
 from django.db import migrations
@@ -16,5 +18,5 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        sql_file_operation('07_procedures.sql', '07_procedures_down.sql'),
+        sql_file_operation('legacy/07_procedures.sql', 'legacy/07_procedures_down.sql'),
     ]

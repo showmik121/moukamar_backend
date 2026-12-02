@@ -81,7 +81,10 @@ def run_sql_file(filename):
                 if cursor.description is not None:
                     cursor.fetchall()
 
-    _run.__name__ = f'run_{filename.replace(".", "_").replace("-", "_")}'
+    # 'legacy/02_constraints.sql'-এর মতো ফোল্ডারসহ নামও আসে — `/` থাকলে
+    # নামটা আর Python-এর বৈধ identifier থাকে না, তাই ওটাও বদলে দেওয়া
+    safe = filename.replace('/', '_').replace('\\', '_').replace('.', '_').replace('-', '_')
+    _run.__name__ = f'run_{safe}'
     return _run
 
 

@@ -4,6 +4,8 @@
 `migrate` একটা কমান্ডেই পুরো ডাটাবেজ দাঁড়িয়ে যায়। এই migration
 চালাতে যে ব্যবহারকারী `migrate` চালাচ্ছে তার CREATE USER অনুমতি
 লাগবে (root বা mk_owner)।
+
+এখন এটা sql/legacy/-এর হিমায়িত কপি পড়ে (পুরনো ৩০ টেবিলের জন্য লেখা), নতুন ১৫ টেবিলের SQL চালায় 0013_rebuild।
 """
 
 from django.db import migrations
@@ -18,5 +20,5 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        sql_file_operation('11_users_grants.sql', '11_users_grants_down.sql'),
+        sql_file_operation('legacy/11_users_grants.sql', 'legacy/11_users_grants_down.sql'),
     ]

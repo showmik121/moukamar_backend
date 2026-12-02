@@ -4,25 +4,44 @@ from rest_framework import serializers
 from apps.common import bn_date
 from apps.locations.utils import district_point, resolve_upazila
 
+from .models import Farm, Harvest, Hive, HiveEvent, Inspection, InspectionDisease, Queen
+
 # sql/02_constraints.sql-এর chk_farm_point_in_bd-এর একই সীমা — আগে এখানে
 # না দেখায় বাংলাদেশের বাইরের বিন্দু দিলে CHECK ভেঙে ৫০০ আসত
 BD_LAT = (20.5, 26.7)
 BD_LNG = (88.0, 92.7)
-from apps.reference.models import BeeSpecies, Flora
 
-from .models import Farm, Harvest, Hive, HiveEvent, Inspection, InspectionDisease, Queen
+SPECIES_MAX = Hive._meta.get_field('species').max_length
+
+
+def harvest_flora_by_farm(farm_ids):
+    """খামার → ফুলের নামের তালিকা, খামারের বাক্সগুলোর মধু সংগ্রহ থেকে।
+
+    আগে খামারের ফুল farm_flora junction-এ হাতে লেখা থাকত; এখন যে ফুলের
+    মধু আসলেই তোলা হয়েছে সেগুলোই। সব খামারের জন্য একটাই query।
+    """
+    result = {farm_id: set() for farm_id in farm_ids}
+    rows = (Harvest.objects.filter(hive__farm_id__in=list(farm_ids), flora__isnull=False)
+            .order_by().values_list('hive__farm_id', 'flora__name').distinct())
+    for farm_id, name in rows:
+        result.setdefault(farm_id, set()).add(name)
+    return {farm_id: sorted(names) for farm_id, names in result.items()}
 
 
 class FarmSerializer(serializers.ModelSerializer):
-    """frontend-এর FARMS যে আকার চায় (district/upazila/flora নামে), সেই আকার।"""
+    """frontend-এর FARMS যে আকার চায় (district/upazila/flora নামে), সেই আকার।
+
+    `flora` এখন শুধু পড়া যায় — খামারের মধু সংগ্রহ থেকে হিসেব হয়
+    (harvest_flora_by_farm)। লেখার সময় flora / flora_names পাঠালে উপেক্ষা হয়।
+    তালিকার view একবারে সব খামারের ফুল এনে context-এ 'flora_by_farm' দেয়;
+    না দিলে প্রতিটা খামারের জন্য আলাদা query।
+    """
 
     district = serializers.CharField(source='upazila.district.name', read_only=True)
     upazila_name = serializers.CharField(source='upazila.name', read_only=True)
     upazila = serializers.CharField(write_only=True, required=False, allow_blank=True)
     district_name = serializers.CharField(write_only=True, required=False, allow_blank=True)
     flora = serializers.SerializerMethodField()
-    flora_names = serializers.ListField(child=serializers.CharField(), write_only=True,
-                                        required=False)
     since = serializers.SerializerMethodField()
     hive_count = serializers.SerializerMethodField()
     queenless_count = serializers.SerializerMethodField()
@@ -31,10 +50,13 @@ class FarmSerializer(serializers.ModelSerializer):
         model = Farm
         fields = ['id', 'name', 'district', 'upazila', 'upazila_name', 'district_name',
                   'farm_type', 'status', 'established_on', 'since', 'lat', 'lng',
-                  'flora', 'flora_names', 'hive_count', 'queenless_count']
+                  'flora', 'hive_count', 'queenless_count']
 
     def get_flora(self, obj):
-        return [f.name for f in obj.flora.all()]
+        by_farm = self.context.get('flora_by_farm')
+        if by_farm is not None and obj.pk in by_farm:
+            return by_farm[obj.pk]
+        return harvest_flora_by_farm([obj.pk]).get(obj.pk, [])
 
     def get_since(self, obj):
         return bn_date(obj.established_on) or '—'
@@ -74,31 +96,20 @@ class FarmSerializer(serializers.ModelSerializer):
             validated['upazila'] = upazila
         return validated
 
-    def _apply_flora(self, farm, names):
-        if names is None:
-            return
-        farm.flora.set([Flora.objects.get_or_create(name=n.strip())[0]
-                        for n in names if n and n.strip()])
-
     def create(self, validated):
-        names = validated.pop('flora_names', None)
         district_name = validated.get('district_name', '')
         validated = self._apply_location(validated)
         # অবস্থান না দিলে জেলার কেন্দ্র — নিবন্ধনের প্রথম খামারের মতো, যাতে
         # নতুন খামারও ম্যাপে দেখা যায় (আগে lat/lng ফাঁকা থাকত)
         if validated.get('lat') is None and validated.get('lng') is None:
             validated['lat'], validated['lng'] = district_point(district_name)
-        farm = Farm.objects.create(**validated)
-        self._apply_flora(farm, names)
-        return farm
+        return Farm.objects.create(**validated)
 
     def update(self, farm, validated):
-        names = validated.pop('flora_names', None)
         validated = self._apply_location(validated, farm)
         for key, value in validated.items():
             setattr(farm, key, value)
         farm.save()
-        self._apply_flora(farm, names)
         return farm
 
 
@@ -109,10 +120,13 @@ class HiveSerializer(serializers.ModelSerializer):
       queen/queenAge  → queens টেবিলের চলতি সারি থেকে
       last            → শেষ পরিদর্শনের তারিখ থেকে দিন গুনে
     তাই সংখ্যাগুলো আর কখনো পুরনো হয়ে থাকে না।
+
+    প্রজাতি এখন সরাসরি নাম (hives.species) — আগে bee_species টেবিলে
+    get_or_create হতো, এখন শুধু ফাঁকা বাদ দিয়ে লেখা হয়।
     """
 
-    species_name = serializers.CharField(source='species.name', read_only=True)
-    species = serializers.CharField(write_only=True, required=False)
+    species_name = serializers.CharField(source='species', read_only=True)
+    species = serializers.CharField(write_only=True, required=False, max_length=SPECIES_MAX)
     code = serializers.CharField(max_length=20, required=False, allow_blank=True)
     farm_name = serializers.CharField(source='farm.name', read_only=True)
     queen = serializers.SerializerMethodField()
@@ -168,13 +182,13 @@ class HiveSerializer(serializers.ModelSerializer):
         return farm
 
     def _species(self, validated):
-        name = validated.pop('species', None)
+        name = (validated.pop('species', None) or '').strip()
         if name:
-            validated['species'] = BeeSpecies.objects.get_or_create(name=name.strip())[0]
+            validated['species'] = name
         return validated
 
     def create(self, validated):
-        if 'species' not in validated or not validated.get('species'):
+        if not (validated.get('species') or '').strip():
             raise serializers.ValidationError({'species': 'মৌমাছির প্রজাতি দিন'})
 
         # কোড না দিলে স্বয়ংক্রিয়ভাবে পরবর্তী অনন্য কোড তৈরি (যেমন MK-011)
@@ -226,6 +240,12 @@ class HiveEventSerializer(serializers.ModelSerializer):
         # বাক্সটা URL-এর কোড থেকে আসে (view-এর owned_hive) — body-তে hive
         # চাইলে অন্যের বাক্সের id পাঠানোর রাস্তা খোলা থাকত
         read_only_fields = ['actor', 'hive']
+
+    def validate_kind(self, value):
+        # 'edit' / 'delete' নিরীক্ষার সারি — শুধু trigger লেখে, অ্যাপ থেকে নয়
+        if value in HiveEvent.AUDIT_KINDS:
+            raise serializers.ValidationError('এই ধরনের ঘটনা হাতে লেখা যায় না')
+        return value
 
 
 class InspectionSerializer(serializers.ModelSerializer):

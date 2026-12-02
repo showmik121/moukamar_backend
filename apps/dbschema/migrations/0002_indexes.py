@@ -1,4 +1,7 @@
-"""sql/03_indexes.sql — FULLTEXT, covering ও composite index।"""
+"""sql/03_indexes.sql — FULLTEXT, covering ও composite index।
+
+এখন এটা sql/legacy/-এর হিমায়িত কপি পড়ে (পুরনো ৩০ টেবিলের জন্য লেখা), নতুন ১৫ টেবিলের SQL চালায় 0013_rebuild।
+"""
 
 from django.db import migrations
 
@@ -12,5 +15,5 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        sql_file_operation('03_indexes.sql', '03_indexes_down.sql'),
+        sql_file_operation('legacy/03_indexes.sql', 'legacy/03_indexes_down.sql'),
     ]

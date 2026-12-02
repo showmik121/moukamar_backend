@@ -46,34 +46,45 @@ SELECT code, frames, filled FROM hives WHERE code = 'MK-001';
 
 SELECT '===== ৪. মোবাইল নম্বরের format =====' AS ধাপ;
 -- chk_user_phone_format — frontend-এর /^01[3-9]\d{8}$/ নিয়মটাই
-INSERT INTO users (phone, name, role, password, is_active, is_staff, is_superuser, created_at)
-VALUES ('0171234', 'ছোট নম্বর', 'farmer', 'x', 1, 0, 0, NOW());
+-- (খামারির কলামগুলো — farm_name, farm_type, experience_years, rating,
+--  main_crop — এখন users-এই, NOT NULL, আর ডাটাবেজে default নেই
+--  (Django default শুধু Python-এ রাখে)। তাই সরাসরি INSERT-এ সব দিতে হয়।)
+INSERT INTO users (phone, name, role, password, is_active, is_staff, is_superuser,
+                   farm_name, farm_type, experience_years, rating, main_crop, created_at)
+VALUES ('0171234', 'ছোট নম্বর', 'farmer', 'x', 1, 0, 0, '', 'স্থায়ী', 0, 0, '', NOW());
 
-INSERT INTO users (phone, name, role, password, is_active, is_staff, is_superuser, created_at)
-VALUES ('01212345678', 'ভুল অপারেটর', 'farmer', 'x', 1, 0, 0, NOW());   -- 012 চলবে না
+INSERT INTO users (phone, name, role, password, is_active, is_staff, is_superuser,
+                   farm_name, farm_type, experience_years, rating, main_crop, created_at)
+VALUES ('01212345678', 'ভুল অপারেটর', 'farmer', 'x', 1, 0, 0, '', 'স্থায়ী', 0, 0, '', NOW());   -- 012 চলবে না
 
-INSERT INTO users (phone, name, role, password, is_active, is_staff, is_superuser, created_at)
-VALUES ('01512345678', 'সঠিক নম্বর', 'farmer', 'x', 1, 0, 0, NOW());
+INSERT INTO users (phone, name, role, password, is_active, is_staff, is_superuser,
+                   farm_name, farm_type, experience_years, rating, main_crop, created_at)
+VALUES ('01512345678', 'সঠিক নম্বর', 'farmer', 'x', 1, 0, 0, '', 'স্থায়ী', 0, 0, '', NOW());
 SELECT ROW_COUNT() AS `ঢুকেছে`;
 
 
 SELECT '===== ৫. মোবাইল আর ইমেইল দুটোই ফাঁকা =====' AS ধাপ;
 -- chk_user_has_contact — অন্তত একটা লাগবে
-INSERT INTO users (phone, email, name, role, password, is_active, is_staff, is_superuser, created_at)
-VALUES (NULL, NULL, 'যোগাযোগ নেই', 'farmer', 'x', 1, 0, 0, NOW());
+INSERT INTO users (phone, email, name, role, password, is_active, is_staff, is_superuser,
+                   farm_name, farm_type, experience_years, rating, main_crop, created_at)
+VALUES (NULL, NULL, 'যোগাযোগ নেই', 'farmer', 'x', 1, 0, 0, '', 'স্থায়ী', 0, 0, '', NOW());
 
 
 SELECT '===== ৬. ভুল ভূমিকা ও অবস্থা =====' AS ধাপ;
 -- Django-র choices শুধু ফর্ম যাচাই করে; CHECK ডাটাবেজেই আটকায়
-INSERT INTO users (phone, name, role, password, is_active, is_staff, is_superuser, created_at)
-VALUES ('01612345678', 'ভুল রোল', 'manager', 'x', 1, 0, 0, NOW());
+INSERT INTO users (phone, name, role, password, is_active, is_staff, is_superuser,
+                   farm_name, farm_type, experience_years, rating, main_crop, created_at)
+VALUES ('01612345678', 'ভুল রোল', 'manager', 'x', 1, 0, 0, '', 'স্থায়ী', 0, 0, '', NOW());
 
 UPDATE hives SET state = 'ভালো' WHERE code = 'MK-002';   -- সবল/দুর্বল/রানীহীন ছাড়া চলবে না
 
 
 SELECT '===== ৭. খামারির রেটিং ০–৫-এর বাইরে =====' AS ধাপ;
-UPDATE farmer_profiles SET rating = 9.5
- WHERE user_id = (SELECT id FROM users WHERE phone = '01712345678');
+-- chk_user_rating_range — রেটিং এখন users-এর কলাম (আগে farmer_profiles-এ)
+UPDATE users SET rating = 9.5 WHERE phone = '01712345678';
+
+-- খামারের ধরন শুধু স্থায়ী বা ভ্রাম্যমাণ — chk_user_farm_type
+UPDATE users SET farm_type = 'অস্থায়ী' WHERE phone = '01712345678';
 
 
 SELECT '===== ৮. রানী সরানোর তারিখ বসানোর আগে =====' AS ধাপ;
@@ -91,13 +102,14 @@ UPDATE farms SET lat = 48.8566, lng = 2.3522
 
 
 SELECT '===== ১০. FOREIGN KEY — নেই এমন খামারে বাক্স =====' AS ধাপ;
-INSERT INTO hives (code, farm_id, species_id, frames, filled, state, created_at)
-VALUES ('MK-999', 999999, 1, 10, 0, 'সবল', NOW());
+-- (মৌমাছির প্রজাতি এখন সাধারণ লেখা — species, আগের মতো species_id নয়)
+INSERT INTO hives (code, farm_id, species, frames, filled, state, created_at)
+VALUES ('MK-999', 999999, 'Apis mellifera', 10, 0, 'সবল', NOW());
 
 
 SELECT '===== ১১. UNIQUE — একই কোডে দুটো বাক্স =====' AS ধাপ;
-INSERT INTO hives (code, farm_id, species_id, frames, filled, state, created_at)
-VALUES ('MK-001', (SELECT MIN(id) FROM farms), 1, 10, 0, 'সবল', NOW());
+INSERT INTO hives (code, farm_id, species, frames, filled, state, created_at)
+VALUES ('MK-001', (SELECT MIN(id) FROM farms), 'Apis mellifera', 10, 0, 'সবল', NOW());
 
 
 SELECT '===== ১২. UNIQUE — এক দিনে এক বাক্সে দুই পরিদর্শন =====' AS ধাপ;
@@ -122,10 +134,27 @@ DELETE FROM upazilas WHERE id = (SELECT upazila_id FROM farms LIMIT 1);
 
 SELECT '===== ১৫. CASCADE — খামার মুছলে বাক্সও যায় =====' AS ধাপ;
 -- hives.farm_id-তে on_delete=CASCADE, তাই খামার মুছলে তার বাক্স,
--- বাক্সের রানী, পরিদর্শন আর মধু সংগ্রহ — সব একসাথে মুছে যায়
+-- বাক্সের রানী, পরিদর্শন আর মধু সংগ্রহ — সব একসাথে মুছে যায়।
+-- ব্যতিক্রম বাক্সের ইতিহাস (hive_events): ওখানে SET NULL, তাই ঘটনাগুলো
+-- থেকে যায়, শুধু hive_id ফাঁকা হয়।
+-- (লক্ষ করুন: FOREIGN KEY-র CASCADE-এ মোছা সারিতে MySQL trigger চালায়
+--  না — তাই এখানে বাক্সগুলোর 'delete' ঘটনা লেখা হয় না। অ্যাপ দিয়ে
+--  মুছলে Django বাক্সগুলো আলাদা করে মোছে, তখন trigger চলে।)
 SELECT COUNT(*) AS `আগে বাক্স` FROM hives;
+SELECT COUNT(*) AS `আগে বাক্সহীন ঘটনা` FROM hive_events WHERE hive_id IS NULL;
 DELETE FROM farms WHERE id = (SELECT x FROM (SELECT MIN(id) AS x FROM farms) AS t);
 SELECT COUNT(*) AS `পরে বাক্স` FROM hives;
+SELECT COUNT(*) AS `পরে বাক্সহীন ঘটনা` FROM hive_events WHERE hive_id IS NULL;
+
+
+SELECT '===== ১৬. ফুলের মাস ১–১২-এর বাইরে =====' AS ধাপ;
+-- chk_flora_bloom_range — ১৩ নম্বর মাস হয় না
+UPDATE flora SET bloom_to = 13 WHERE name = 'সরিষা';
+
+-- ১২ → ২ (বছর পেরোনো) কিন্তু বৈধ — CHECK ইচ্ছে করেই from <= to চায় না
+UPDATE flora SET bloom_from = 12, bloom_to = 2 WHERE name = 'সরিষা';
+SELECT name AS ফুল, bloom_from AS `থেকে`, bloom_to AS `পর্যন্ত`
+  FROM flora WHERE name = 'সরিষা';
 
 
 -- =====================================================================

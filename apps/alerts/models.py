@@ -14,8 +14,8 @@ class SprayAlert(models.Model):
                                 related_name='spray_alerts', verbose_name='কৃষক')
     upazila = models.ForeignKey('locations.Upazila', on_delete=models.PROTECT,
                                 related_name='spray_alerts', verbose_name='উপজেলা')
-    crop = models.ForeignKey('reference.Crop', on_delete=models.PROTECT,
-                             related_name='spray_alerts', verbose_name='ফসল')
+    # ফসলের নাম সরাসরি — আগে crops টেবিলের id ছিল
+    crop = models.CharField(max_length=60, verbose_name='ফসল')
     spray_date = models.DateField(verbose_name='স্প্রের তারিখ')
     spray_time = models.CharField(max_length=50, blank=True, verbose_name='সময়')
     chemical = models.CharField(max_length=100, blank=True, verbose_name='কীটনাশকের নাম')

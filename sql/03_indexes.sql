@@ -18,10 +18,12 @@
 -- LIKE '%ডানা%' দিয়ে খুঁজলে index কাজে আসে না (শুরুতে % থাকলে MySQL
 -- পুরো টেবিল পড়ে)। FULLTEXT index শব্দ ধরে খোঁজে, তাই
 -- MATCH ... AGAINST দিয়ে index ব্যবহার হয়।
-CREATE FULLTEXT INDEX ft_symptom_name ON symptoms (name);
-
 CREATE FULLTEXT INDEX ft_disease_search ON diseases (name, kind);
 
+-- লক্ষণের জন্য আলাদা index আর লাগে না: আগের symptoms টেবিল উঠে গেছে,
+-- লক্ষণের নাম এখন disease_steps-এর সারি (kind = 'symptom')। তাই এই
+-- একটা index-ই লক্ষণ, লক্ষণের বর্ণনা, প্রতিরোধ আর চিকিৎসা — সবার লেখা
+-- খোঁজে।
 CREATE FULLTEXT INDEX ft_disease_step_text ON disease_steps (text);
 
 -- ---------------------------------------------------------------------

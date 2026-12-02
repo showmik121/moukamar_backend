@@ -78,6 +78,8 @@ SELECT v.code      AS বাক্স,
 
 
 SELECT '===== ৬. v_farm_summary — খামার অনুযায়ী =====' AS ধাপ;
+-- "ফুল" কলাম আলাদা কোনো টেবিল থেকে নয় — এই খামারের মধু সংগ্রহে যে
+-- ফুলগুলোর নাম লেখা আছে, সেগুলো (DISTINCT)
 SELECT farm_name AS খামার, district AS জেলা, upazila AS উপজেলা,
        hive_count AS `বাক্স`, strong_count AS সবল,
        weak_count AS দুর্বল, queenless_count AS রানীহীন,
@@ -86,6 +88,7 @@ SELECT farm_name AS খামার, district AS জেলা, upazila AS উপ
 
 
 SELECT '===== ৭. v_farmer_directory — খামারি তালিকা ও ম্যাপ =====' AS ধাপ;
+-- অভিজ্ঞতা আর রেটিং এখন users-এরই কলাম, ফুল আসে মধু সংগ্রহ থেকে
 SELECT name AS নাম, district AS জেলা, upazila AS উপজেলা,
        hive_count AS `বাক্স`, active_hives AS সক্রিয়,
        total_honey_kg AS মধু, experience_years AS অভিজ্ঞতা,
@@ -103,15 +106,17 @@ SELECT v.name AS খামারি, v.lat, v.lng,
 
 
 SELECT '===== ৮. v_monthly_honey — মাসভিত্তিক =====' AS ধাপ;
+-- বাংলা মাসের নাম কোনো টেবিল থেকে নয়, ELT(মাস নম্বর, ...) দিয়ে
 SELECT yr AS বছর, month_name AS মাস, harvest_count AS `কতবার`,
        total_kg AS `মোট কেজি`, avg_kg AS `গড়`, avg_moisture AS `গড় আর্দ্রতা`
   FROM v_monthly_honey
  ORDER BY yr, mn;
 
 
-SELECT '===== ৯. v_disease_symptoms — M:N এক সারিতে =====' AS ধাপ;
+SELECT '===== ৯. v_disease_symptoms — এক রোগের লক্ষণ এক সারিতে =====' AS ধাপ;
+-- লক্ষণগুলো disease_steps-এর kind = 'symptom' সারি — GROUP_CONCAT দিয়ে এক ঘরে
 SELECT disease AS রোগ, risk AS ঝুঁকি, symptom_count AS `লক্ষণ`,
-       symptom_codes AS কোড, treat_steps AS `চিকিৎসার ধাপ`
+       symptom_names AS `লক্ষণগুলো`, treat_steps AS `চিকিৎসার ধাপ`
   FROM v_disease_symptoms
  ORDER BY FIELD(risk, 'high', 'mid', 'low'), disease;
 

@@ -7,6 +7,8 @@ sp_notify_overdue_inspections আর রাতের ev_nightly_overdue_alerts �
 ভেঙে যেত (নতুন বাক্স যোগ করলেই "সতর্কতা পাঠান" বোতাম ৪০০ দিত)।
 
 দুটো ফাইলই `DROP … IF EXISTS` দিয়ে শুরু, তাই আবার চালানো নিরাপদ।
+
+এখন এটা sql/legacy/-এর হিমায়িত কপি পড়ে (পুরনো ৩০ টেবিলের জন্য লেখা), নতুন ১৫ টেবিলের SQL চালায় 0013_rebuild।
 """
 
 from django.db import migrations
@@ -21,6 +23,6 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.RunPython(run_sql_file('07_procedures.sql'), migrations.RunPython.noop),
-        migrations.RunPython(run_sql_file('09_events.sql'), migrations.RunPython.noop),
+        migrations.RunPython(run_sql_file('legacy/07_procedures.sql'), migrations.RunPython.noop),
+        migrations.RunPython(run_sql_file('legacy/09_events.sql'), migrations.RunPython.noop),
     ]

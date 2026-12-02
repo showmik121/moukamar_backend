@@ -3,17 +3,22 @@ from django.db import transaction
 from rest_framework import serializers
 
 from apps.locations.utils import district_point, resolve_upazila
-from apps.reference.models import Crop
 
-from .models import CropperProfile, FarmerProfile, User
+from .models import User
+
+CROP_MAX = User._meta.get_field('main_crop').max_length
 
 
 class UserSerializer(serializers.ModelSerializer):
     """অ্যাপে যে আকারে ব্যবহারকারী যায়।
 
-    জেলা-উপজেলা এখন আলাদা টেবিলে, আর খামারি/কৃষকের ঘরগুলো 1:1 profile
-    টেবিলে — কিন্তু frontend যে নামগুলো চেনে (district, farm, exp, crop)
+    জেলা-উপজেলা আলাদা টেবিলে, আর খামারি/কৃষকের ঘরগুলো users-এর নিজের
+    কলামে — কিন্তু frontend যে নামগুলো চেনে (district, farm, exp, crop)
     সেগুলোই পাঠানো হয়, তাই অ্যাপের কোড বদলাতে হয়নি।
+
+    খামারের ঘরগুলো শুধু খামারির জন্য — কৃষক বা অ্যাডমিনের সারিতে কলামের
+    default (যেমন farm_type='স্থায়ী') থাকে, সেগুলো না পাঠিয়ে খালি পাঠানো হয়
+    (আগে এদের profile সারিই থাকত না)।
     """
 
     district = serializers.SerializerMethodField()
@@ -43,41 +48,36 @@ class UserSerializer(serializers.ModelSerializer):
 
     # ---- খামারির ঘর ----
     @staticmethod
-    def _farmer(obj):
-        return getattr(obj, 'farmer_profile', None)
+    def _is_farmer(obj):
+        return obj.role == 'farmer'
 
     def get_farm(self, obj):
-        p = self._farmer(obj)
-        return p.farm_name if p else ''
+        return obj.farm_name if self._is_farmer(obj) else ''
 
     get_farm_name = get_farm
 
     def get_farm_type(self, obj):
-        p = self._farmer(obj)
-        return p.farm_type if p else ''
+        return obj.farm_type if self._is_farmer(obj) else ''
 
     get_type = get_farm_type
 
     def get_exp(self, obj):
-        p = self._farmer(obj)
-        return p.experience_years if p else 0
+        return obj.experience_years if self._is_farmer(obj) else 0
 
     get_experience = get_exp
 
     def get_rating(self, obj):
-        p = self._farmer(obj)
-        return float(p.rating) if p else 0.0
+        return float(obj.rating or 0) if self._is_farmer(obj) else 0.0
 
     # ---- কৃষকের ঘর ----
     def get_crop(self, obj):
-        p = getattr(obj, 'cropper_profile', None)
-        return p.main_crop.name if p and p.main_crop_id else ''
+        return obj.main_crop or ''
 
     get_main_crop = get_crop
 
 
 class RegisterSerializer(serializers.Serializer):
-    """নিবন্ধন — ব্যবহারকারী, profile আর প্রথম খামার একসাথে তৈরি হয়।
+    """নিবন্ধন — ব্যবহারকারী (খামারি/কৃষকের ঘর সহ) আর প্রথম খামার একসাথে তৈরি হয়।
 
     আগের কোডে খামার তৈরির অংশটা `except Exception: pass`-এ মোড়া ছিল আর
     ভেতরে ভুল field নাম ও একটা অস্তিত্বহীন import ছিল — তাই কোনো খামার
@@ -121,6 +121,10 @@ class RegisterSerializer(serializers.Serializer):
         data['phone'] = phone or None
         data['email'] = email or None
 
+        crop_name = (data.get('crop') or data.get('main_crop') or '').strip()
+        if len(crop_name) > CROP_MAX:
+            raise serializers.ValidationError({'crop': f'ফসলের নাম {CROP_MAX} অক্ষরের মধ্যে লিখুন'})
+
         # তালিকার বাইরের জেলা/উপজেলা নতুন করে তৈরি হয় না — আটকানো হয়
         if (data.get('district') or '').strip() and not resolve_upazila(
                 data.get('district'), data.get('upazila')):
@@ -134,26 +138,32 @@ class RegisterSerializer(serializers.Serializer):
         district_name = validated.get('district', '')
         upazila = resolve_upazila(district_name, validated.get('upazila', ''))
 
+        role = validated.get('role', 'farmer')
+        extra = {}
+        if role == 'farmer':
+            farm_type = (validated.get('type') or validated.get('farm_type') or '').strip() or 'স্থায়ী'
+            if farm_type not in dict(User.FARM_TYPE):
+                farm_type = 'স্থায়ী'
+            extra = {
+                'farm_name': (validated.get('farm') or validated.get('farm_name') or '').strip(),
+                'farm_type': farm_type,
+                'experience_years': validated.get('exp') or validated.get('experience') or 0,
+            }
+        elif role == 'cropper':
+            extra = {'main_crop': (validated.get('crop') or validated.get('main_crop') or '').strip()}
+
         user = User.objects.create_user(
             phone=validated['phone'],
             email=validated['email'],
             password=validated['password'],
             name=validated['name'].strip(),
-            role=validated.get('role', 'farmer'),
+            role=role,
             upazila=upazila,
+            **extra,
         )
 
         if user.role == 'farmer':
-            farm_name = (validated.get('farm') or validated.get('farm_name') or '').strip()
-            farm_type = (validated.get('type') or validated.get('farm_type') or '').strip() or 'স্থায়ী'
-            if farm_type not in dict(FarmerProfile.FARM_TYPE):
-                farm_type = 'স্থায়ী'
-            FarmerProfile.objects.create(
-                user=user,
-                farm_name=farm_name,
-                farm_type=farm_type,
-                experience_years=validated.get('exp') or validated.get('experience') or 0,
-            )
+            farm_name, farm_type = user.farm_name, user.farm_type
             # প্রথম খামার — অবস্থান জেলার coordinate থেকে
             if upazila:
                 lat, lng = district_point(district_name)
@@ -166,11 +176,6 @@ class RegisterSerializer(serializers.Serializer):
                     lat=lat,
                     lng=lng,
                 )
-
-        elif user.role == 'cropper':
-            crop_name = (validated.get('crop') or validated.get('main_crop') or '').strip()
-            crop = Crop.objects.get_or_create(name=crop_name)[0] if crop_name else None
-            CropperProfile.objects.create(user=user, main_crop=crop)
 
         return user
 
@@ -241,28 +246,27 @@ class ProfileUpdateSerializer(serializers.Serializer):
             if not upazila:
                 raise serializers.ValidationError({'upazila': 'জেলা বা উপজেলার নাম তালিকায় নেই'})
             user.upazila = upazila
-        user.save()
 
+        # খামারি/কৃষকের ঘর এখন users-এর নিজের কলাম — একই save()-এ যায়
         if user.role == 'farmer':
-            profile, _ = FarmerProfile.objects.get_or_create(user=user)
             farm_name = validated.get('farm') or validated.get('farm_name')
             farm_type = validated.get('type') or validated.get('farm_type')
             if farm_name:
-                profile.farm_name = farm_name.strip()
-            if farm_type and farm_type in dict(FarmerProfile.FARM_TYPE):
-                profile.farm_type = farm_type
+                user.farm_name = farm_name.strip()
+            if farm_type and farm_type in dict(User.FARM_TYPE):
+                user.farm_type = farm_type
             exp = validated.get('exp', validated.get('experience'))
             if exp is not None:
-                profile.experience_years = exp
-            profile.save()
+                user.experience_years = exp
 
         elif user.role == 'cropper':
-            profile, _ = CropperProfile.objects.get_or_create(user=user)
             crop_name = (validated.get('crop') or validated.get('main_crop') or '').strip()
+            if len(crop_name) > CROP_MAX:
+                raise serializers.ValidationError({'crop': f'ফসলের নাম {CROP_MAX} অক্ষরের মধ্যে লিখুন'})
             if crop_name:
-                profile.main_crop = Crop.objects.get_or_create(name=crop_name)[0]
-                profile.save()
+                user.main_crop = crop_name
 
+        user.save()
         return user
 
 

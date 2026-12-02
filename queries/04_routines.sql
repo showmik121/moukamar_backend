@@ -60,9 +60,17 @@ SELECT fn_bn_digits('MK-014') AS `কোড`,
        fn_kg_bn(1234.5) AS `পরিমাণ`;
 
 SELECT '-- ফুলের ক্যালেন্ডারে কোন মাসে ফুল কম --' AS নোট;
-SELECT m.name_bn AS মাস,
-       IF(fn_is_dearth_month(m.month_no), 'ফুল কম', 'ফুল আছে') AS অবস্থা
-  FROM months m ORDER BY m.month_no;
+-- months টেবিল আর নেই — ১ থেকে ১২ সংখ্যাগুলো recursive CTE দিয়ে বানিয়ে
+-- নেওয়া, নাম ELT দিয়ে
+WITH RECURSIVE m (n) AS (
+    SELECT 1
+    UNION ALL
+    SELECT n + 1 FROM m WHERE n < 12
+)
+SELECT ELT(m.n, 'জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন',
+            'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর') AS মাস,
+       IF(fn_is_dearth_month(m.n), 'ফুল কম', 'ফুল আছে') AS অবস্থা
+  FROM m ORDER BY m.n;
 
 
 SELECT '===== ৪. PROCEDURE — OUT প্যারামিটার =====' AS ধাপ;
@@ -174,10 +182,12 @@ CALL sp_move_hive('MK-001', @farm2, (SELECT id FROM users WHERE phone = '0171234
 SELECT code AS বাক্স, farm_name AS `এখনকার খামার` FROM v_hive_status WHERE code = 'MK-001';
 
 SELECT '-- বাক্সের ইতিহাসে ঘটনা লেখা হয়েছে --' AS নোট;
+-- দুটো সারি আসবে: procedure-এর লেখা 'move', আর hives বদলানোয়
+-- trg_hive_after_update-এর লেখা 'edit' (নিরীক্ষার হিসাব, খামার আগে → পরে)
 SELECT event_date AS তারিখ, kind AS ধরন, note AS বিবরণ
   FROM hive_events
  WHERE hive_id = (SELECT id FROM hives WHERE code = 'MK-001')
- ORDER BY id DESC LIMIT 3;
+ ORDER BY id DESC LIMIT 4;
 
 SELECT '-- একই খামারে আবার সরাতে গেলে আটকায় --' AS নোট;
 CALL sp_move_hive('MK-001', @farm2, NULL);
@@ -210,7 +220,6 @@ SHOW CREATE PROCEDURE sp_move_hive;
 SELECT '===== ১২. পরিষ্কার করা হচ্ছে =====' AS ধাপ;
 
 DELETE FROM notifications WHERE created_at >= @t0;
-DELETE FROM hive_events   WHERE created_at >= @t0;
 DELETE FROM harvests      WHERE created_at >= @t0;
 DELETE FROM inspections   WHERE created_at >= @t0;   -- inspection_diseases CASCADE-এ যাবে
 DELETE FROM queens        WHERE installed_on = CURDATE() AND source = 'কৃষি অফিস';
@@ -225,6 +234,10 @@ UPDATE hives SET state = 'রানীহীন', filled = 0 WHERE code = 'MK-00
 UPDATE hives SET state = 'দুর্বল', filled = 2 WHERE code = 'MK-003';
 
 DELETE FROM farms WHERE name IN ('পরীক্ষা খামার ২', 'অন্যের খামার');
+
+-- বাক্সের ইতিহাস সবার শেষে: উপরের মধু মোছা আর hives বদলানোতেও
+-- নিরীক্ষার trigger hive_events-এ নতুন সারি লিখেছে — সেগুলোও যাবে
+DELETE FROM hive_events   WHERE created_at >= @t0;
 
 SELECT '===== শেষ — ডাটাবেজ আগের অবস্থায় =====' AS ধাপ;
 SELECT (SELECT COUNT(*) FROM hives)         AS `বাক্স`,

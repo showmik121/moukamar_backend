@@ -7,7 +7,6 @@ class FarmAdmin(admin.ModelAdmin):
     list_display = ['name', 'owner', 'upazila', 'farm_type', 'status']
     list_filter = ['status', 'farm_type']
     search_fields = ['name', 'owner__name']
-    filter_horizontal = ['flora']
 
 
 @admin.register(Hive)
@@ -25,8 +24,16 @@ class QueenAdmin(admin.ModelAdmin):
 
 @admin.register(HiveEvent)
 class HiveEventAdmin(admin.ModelAdmin):
-    list_display = ['hive', 'event_date', 'kind', 'note']
+    """বাক্সের ইতিহাস আর নিরীক্ষার হিসাব একসাথে।
+
+    kind='edit' / 'delete' সারিগুলো trigger লেখে (আগে audit_log টেবিলে যেত) —
+    অ্যাপে দেখানো হয় না, শুধু এখানে। মোছা বাক্সের সারিতে hive ফাঁকা থাকে।
+    """
+
+    list_display = ['event_date', 'hive', 'kind', 'actor', 'note', 'created_at']
     list_filter = ['kind']
+    search_fields = ['note', 'hive__code']
+    list_select_related = ['hive', 'actor']
 
 
 class InspectionDiseaseInline(admin.TabularInline):

@@ -47,78 +47,20 @@ CREATE ROLE 'mk_role_owner';
 GRANT SELECT ON moukhamar_db.* TO 'mk_role_app';
 GRANT EXECUTE ON moukhamar_db.* TO 'mk_role_app';
 
--- ---------------------------------------------------------------------
--- audit_log শুধু পড়ার জন্য — একটা সূক্ষ্ম জিনিস
--- ---------------------------------------------------------------------
--- audit_log-এ অ্যাপ নিজে কিছু লেখে না (trigger লেখে), আর নিরীক্ষার
--- হিসাব কেউ বদলাতে বা মুছতে পারলে তার আর কোনো মূল্য থাকে না।
+-- সারি লেখা-বদলানো-মোছা — সব টেবিলে, এক লাইনে।
 --
--- প্রথমে ভেবেছিলাম পুরো ডাটাবেজে লেখার অনুমতি দিয়ে তারপর
---     REVOKE UPDATE, DELETE ON moukhamar_db.audit_log FROM 'mk_role_app';
--- দিয়ে ওই একটা টেবিল বাদ দেব। কিন্তু MySQL তাতে বলে:
---     ERROR 1147: There is no such grant defined for user ...
--- কারণ database-স্তরের অনুমতি থেকে একটা টেবিল আলাদা করে বাদ দেওয়া
--- যায় না — MySQL global, database আর table স্তরের অনুমতির যোগফল নেয়,
--- বিয়োগ করে না।
+-- আগে এখানে একটা ব্যতিক্রম ছিল: audit_log নামের আলাদা নিরীক্ষার
+-- টেবিলে অ্যাপ লিখতে পারত না (লিখত শুধু trigger)। MySQL database-স্তরের
+-- অনুমতি থেকে একটা টেবিল বাদ দিতে পারে না, তাই তখন টেবিল ধরে ধরে
+-- GRANT দেওয়ার একটা procedure লাগত।
 --
--- তাই উল্টো পথে যেতে হয়: লেখার অনুমতি টেবিল ধরে ধরে দিতে হয়,
--- audit_log বাদ দিয়ে। ৩০টা টেবিলের জন্য ৩০টা GRANT লেখার বদলে
--- information_schema থেকে নাম নিয়ে dynamic SQL দিয়ে কাজটা করা হলো।
-
-DELIMITER $$
-
-DROP PROCEDURE IF EXISTS sp_grant_app_writes $$
-
-CREATE PROCEDURE sp_grant_app_writes()
-BEGIN
-    DECLARE v_done  TINYINT DEFAULT 0;
-    DECLARE v_table VARCHAR(64);
-
-    DECLARE cur_tables CURSOR FOR
-        SELECT TABLE_NAME
-          FROM information_schema.TABLES
-         WHERE TABLE_SCHEMA = 'moukhamar_db'
-           AND TABLE_TYPE = 'BASE TABLE'
-           AND TABLE_NAME <> 'audit_log';   -- এটাই বাদ
-
-    DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_done = 1;
-
-    OPEN cur_tables;
-
-    grant_loop: LOOP
-        FETCH cur_tables INTO v_table;
-        IF v_done = 1 THEN
-            LEAVE grant_loop;
-        END IF;
-
-        SET @stmt = CONCAT('GRANT INSERT, UPDATE, DELETE ON `moukhamar_db`.`',
-                           v_table, '` TO ''mk_role_app''');
-        PREPARE s FROM @stmt;
-        EXECUTE s;
-        DEALLOCATE PREPARE s;
-    END LOOP;
-
-    CLOSE cur_tables;
-END $$
-
-DELIMITER ;
-
-CALL sp_grant_app_writes();
-DROP PROCEDURE sp_grant_app_writes;
-
--- ---------------------------------------------------------------------
--- তাহলে trigger কীভাবে audit_log-এ লেখে?
--- ---------------------------------------------------------------------
--- অ্যাপের ব্যবহারকারীর audit_log-এ INSERT অনুমতি নেই। তবু বাক্স
--- বদলালে trigger ঠিকই সারি লিখে ফেলে। কারণ TRIGGER চলে তার
--- **DEFINER**-এর অনুমতিতে, যে ডেকেছে তার অনুমতিতে নয় —
--- আমাদের trigger গুলোর DEFINER root@localhost।
---
--- ফল ঠিক যা চাই:
---   • অ্যাপ নিরীক্ষার হিসাব পড়তে পারে, কিন্তু বদলাতে বা মুছতে পারে না
---   • তবু প্রতিটা বদল আপনা থেকে হিসাবে উঠে যায়
--- অর্থাৎ audit_log অ্যাপের জন্য append-only, আর লেখাটা ডাটাবেজ নিজে
--- করে — এটাই নিরীক্ষার হিসাব রাখার সঠিক নকশা।
+-- এখন audit_log নেই — নিরীক্ষার হিসাব বাক্সের ইতিহাসেই (hive_events,
+-- kind 'edit'/'delete')। ওই টেবিলে অ্যাপ নিজেও লেখে (পরিদর্শন, রানী
+-- বদল), আর বাক্স মুছলে পুরনো ঘটনার hive_id NULL করে — তাই সেখানে
+-- লেখার অনুমতি অ্যাপের লাগবেই। বাদ দেওয়ার মতো টেবিল আর না থাকায়
+-- database-স্তরের একটা GRANT-ই যথেষ্ট; পরে নতুন টেবিল এলেও আপনা
+-- থেকে এর ভেতরে পড়ে।
+GRANT INSERT, UPDATE, DELETE ON moukhamar_db.* TO 'mk_role_app';
 
 
 -- ---------------------------------------------------------------------

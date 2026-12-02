@@ -24,23 +24,28 @@ SELECT TABLE_NAME                                      AS `টেবিল`,
   FROM information_schema.STATISTICS
  WHERE TABLE_SCHEMA = DATABASE()
    AND TABLE_NAME IN ('users', 'farms', 'hives', 'harvests', 'inspections',
-                      'notifications', 'symptoms', 'diseases')
+                      'notifications', 'disease_steps', 'diseases')
  GROUP BY TABLE_NAME, INDEX_NAME, INDEX_TYPE, NON_UNIQUE
  ORDER BY TABLE_NAME, INDEX_NAME;
 
 
 SELECT '===== ২. FULLTEXT বনাম LIKE =====' AS ধাপ;
+-- লক্ষণের নাম এখন disease_steps-এর সারি (kind = 'symptom') — আলাদা
+-- symptoms টেবিল নেই। তাই একই ft_disease_step_text index লক্ষণও খোঁজে।
 
 -- LIKE '%...%' — শুরুতে % থাকায় index কাজে আসে না, পুরো টেবিল পড়তে হয়
-EXPLAIN SELECT code, name FROM symptoms WHERE name LIKE '%ডানা%';
+EXPLAIN SELECT disease_id, text FROM disease_steps WHERE text LIKE '%ডানা%';
 
--- MATCH ... AGAINST — ft_symptom_name index ব্যবহার হয় (type = fulltext)
-EXPLAIN SELECT code, name FROM symptoms
- WHERE MATCH(name) AGAINST('ডানা' IN NATURAL LANGUAGE MODE);
+-- MATCH ... AGAINST — ft_disease_step_text index ব্যবহার হয় (type = fulltext)
+EXPLAIN SELECT disease_id, text FROM disease_steps
+ WHERE MATCH(text) AGAINST('ডানা' IN NATURAL LANGUAGE MODE);
 
--- ফল দুটোই এক, কিন্তু পথ আলাদা
-SELECT code AS কোড, name AS লক্ষণ FROM symptoms
- WHERE MATCH(name) AGAINST('ডানা' IN NATURAL LANGUAGE MODE);
+-- শুধু লক্ষণগুলো — রোগের নামসহ
+SELECT d.name AS রোগ, s.text AS লক্ষণ
+  FROM disease_steps s
+  JOIN diseases d ON d.id = s.disease_id
+ WHERE s.kind = 'symptom'
+   AND MATCH(s.text) AGAINST('ডানা' IN NATURAL LANGUAGE MODE);
 
 -- লক্ষণ বা চিকিৎসার লেখায় শব্দ খোঁজা (diseases.html-এর খোঁজার ঘর)
 SELECT d.name AS রোগ, ds.kind AS ধরন, ds.text AS লেখা

@@ -27,8 +27,8 @@ setup_test_environment()
 from apps.accounts.models import User  # noqa: E402
 from apps.alerts.models import Notification, SprayAlert  # noqa: E402
 from apps.farms.models import Farm  # noqa: E402
+from apps.farms.models import HiveEvent as HiveEventModel  # noqa: E402
 from apps.farms.models import Inspection as InspectionModel  # noqa: E402
-from apps.trust.models import AuditLog  # noqa: E402
 
 PASS, FAIL = [], []
 
@@ -52,7 +52,8 @@ check('GET /api/diseases/', r.status_code == 200 and len(diseases) == 8,
 
 if diseases:
     d = next((x for x in diseases if x['id'] == 'varroa'), diseases[0])
-    check('রোগের লক্ষণ junction থেকে আসছে', len(d['symptoms']) == 3, f"symptoms={d['symptoms']}")
+    check('রোগের লক্ষণ disease_steps থেকে আসছে (কোড নয়, লেখা)',
+          len(d['symptoms']) == 3 and 'ডানা কোঁকড়ানো' in d['symptoms'], f"symptoms={d['symptoms']}")
     check('signs/prevent/treat ধাপ টেবিল থেকে আসছে',
           len(d['signs']) == 3 and len(d['prevent']) == 3 and len(d['treat']) == 3,
           f"signs={len(d['signs'])} prevent={len(d['prevent'])} treat={len(d['treat'])}")
@@ -62,13 +63,36 @@ r = c.get('/api/symptoms/')
 symptoms = r.json() if r.status_code == 200 else {}
 check('GET /api/symptoms/', r.status_code == 200 and len(symptoms) == 10,
       f'count={len(symptoms)}')
+check('লক্ষণের map-এ key আর value একই লেখা',
+      bool(symptoms) and all(k == v for k, v in symptoms.items()), str(list(symptoms)[:2]))
 
 r = c.get('/api/flora/')
 flora = r.json() if r.status_code == 200 else []
 mustard = next((f for f in flora if f['name'] == 'সরিষা'), None)
 check('GET /api/flora/', r.status_code == 200 and len(flora) == 7, f'count={len(flora)}')
-check('ফুলের মাস junction থেকে আসছে', mustard and mustard['months'] == [1, 2, 12],
+check('ফুলের মাস bloom_from/bloom_to থেকে (ডিসেম্বর পার হয়ে ঘোরে)',
+      mustard and mustard['months'] == [1, 2, 12],
       f"সরিষার মাস={mustard['months'] if mustard else None}")
+
+# months, crops, bee_species টেবিল আর নেই — apps/reference/constants.py থেকে আসে
+r = c.get('/api/months/')
+months = r.json() if r.status_code == 200 else []
+check('GET /api/months/ (constants থেকে)',
+      r.status_code == 200 and len(months) == 12
+      and months[0] == {'month_no': 1, 'name_bn': 'জানুয়ারি'}, f'count={len(months)}')
+
+r = c.get('/api/crops/')
+crops = r.json() if r.status_code == 200 else []
+check('GET /api/crops/ (constants + ব্যবহৃত নাম)',
+      r.status_code == 200 and any(x['name'] == 'সরিষা' for x in crops)
+      and [x['id'] for x in crops] == list(range(1, len(crops) + 1)), f'count={len(crops)}')
+
+r = c.get('/api/bee-species/')
+species = r.json() if r.status_code == 200 else []
+check('GET /api/bee-species/ (constants থেকে)',
+      r.status_code == 200 and len(species) >= 4
+      and any(x['name'] == 'Apis mellifera' and x['sci_name'] for x in species),
+      f'count={len(species)}')
 
 # ---------- ২. লগ ইন ছাড়া ভেতরের endpoint বন্ধ থাকা উচিত ----------
 r = c.get('/api/dashboard/')
@@ -97,9 +121,9 @@ user_data = r.json().get('user', {}) if r.status_code == 200 else {}
 check('লগ ইনের উত্তরে জেলা-উপজেলা আছে',
       user_data.get('district') == 'সিরাজগঞ্জ' and user_data.get('upazila') == 'উল্লাপাড়া',
       f"{user_data.get('district')}/{user_data.get('upazila')}")
-check('খামারের নাম 1:1 profile থেকে আসছে',
+check('খামারের নাম users-এর কলাম থেকে আসছে',
       user_data.get('farm') == 'চর ঘাটিনা খামার', str(user_data.get('farm')))
-check('অভিজ্ঞতা profile থেকে', user_data.get('exp') == 8, str(user_data.get('exp')))
+check('অভিজ্ঞতা users-এর কলাম থেকে', user_data.get('exp') == 8, str(user_data.get('exp')))
 
 r = c.get('/api/farmers/')
 farmers = r.json() if r.status_code == 200 else []
@@ -107,10 +131,17 @@ check('GET /api/farmers/', r.status_code == 200 and len(farmers) >= 1, f'count={
 if farmers:
     f = farmers[0]
     check('খামারির জেলা উপজেলার মধ্য দিয়ে আসছে', f['district'] == 'সিরাজগঞ্জ', f['district'])
-    check('খামারির ফুল আসল junction থেকে (hardcoded নয়)', f['flora'] == ['সরিষা'], str(f['flora']))
+    check('খামারির ফুল মধু সংগ্রহ থেকে (hardcoded নয়)', f['flora'] == ['সরিষা'], str(f['flora']))
     check('মোট মধু harvests থেকে গোনা', f['honeyProduced'] > 0, str(f['honeyProduced']))
     check('বাক্সের সংখ্যা hives থেকে গোনা', f['hives'] == 5, str(f['hives']))
     check('সক্রিয় বাক্স রানীহীন বাদ দিয়ে', f['activeBoxes'] == 4, str(f['activeBoxes']))
+
+r = c.get('/api/farmers/?flora=সরিষা')
+check('ফুল দিয়ে খামারি খোঁজা মধু সংগ্রহ ধরে কাজ করে',
+      r.status_code == 200 and len(r.json()) >= 1, f'status={r.status_code}')
+r = c.get('/api/farmers/?flora=নেই-এমন-ফুল')
+check('অচেনা ফুলে কোনো খামারি আসে না', r.status_code == 200 and r.json() == [],
+      f'status={r.status_code}')
 
 r = c.get('/api/map-farmers/')
 check('GET /api/map-farmers/', r.status_code == 200, f'status={r.status_code}')
@@ -158,6 +189,11 @@ check('শেষ পরিদর্শনের দিন তারিখ থে
 
 r = c.get('/api/farms/')
 check('GET /api/farms/', r.status_code == 200 and len(r.json()) == 1, f'status={r.status_code}')
+if r.status_code == 200 and r.json():
+    check('খামারের ফুল মধু সংগ্রহ থেকে', r.json()[0]['flora'] == ['সরিষা'], str(r.json()[0]['flora']))
+check('বাক্সের প্রজাতি নাম হিসেবে আসে',
+      by_code.get('MK-005', {}).get('species_name') == 'Apis cerana',
+      str(by_code.get('MK-005', {}).get('species_name')))
 
 r = c.get('/api/harvests/')
 check('GET /api/harvests/', r.status_code == 200, f'count={len(r.json()) if r.status_code == 200 else "-"}')
@@ -201,14 +237,14 @@ if summary:
     check('ভিউ বাক্সের অবস্থা ভাগ করছে',
           s['hive_count'] == 5 and s['strong'] == 3 and s['weak'] == 1 and s['queenless'] == 1,
           f"মোট={s['hive_count']} সবল={s['strong']} দুর্বল={s['weak']} রানীহীন={s['queenless']}")
-    check('ভিউ ফুলের তালিকা GROUP_CONCAT থেকে দিচ্ছে', s['flora'] == ['সরিষা'], str(s['flora']))
+    check('ভিউ ফুলের তালিকা মধু সংগ্রহ থেকে দিচ্ছে', s['flora'] == ['সরিষা'], str(s['flora']))
 
 r = c.get('/api/reports/monthly-honey/')
 monthly = r.json() if r.status_code == 200 else []
 check('GET /api/reports/monthly-honey/ (v_monthly_honey)',
       r.status_code == 200 and len(monthly) >= 1, f'count={len(monthly)}')
 if monthly:
-    check('মাসের নাম months টেবিল থেকে বাংলায়',
+    check('মাসের নাম বাংলায়',
           monthly[0]['month_name'] in ('নভেম্বর', 'অক্টোবর'), monthly[0]['month_name'])
     check('মাসভিত্তিক মোট মধু ড্যাশবোর্ডের সাথে মেলে',
           sum(m['total_kg'] for m in monthly) == dash.get('honey_this_season'),
@@ -219,8 +255,9 @@ matrix = r.json() if r.status_code == 200 else []
 check('GET /api/disease-symptoms/ (v_disease_symptoms)',
       r.status_code == 200 and len(matrix) == 8, f'count={len(matrix)}')
 varroa = next((m for m in matrix if m['code'] == 'varroa'), None)
-check('junction থেকে লক্ষণ গোনা ঠিক',
-      varroa is not None and varroa['symptom_count'] == 3 and len(varroa['symptoms']) == 3,
+check('লক্ষণ গোনা ঠিক (disease_steps-এর kind=symptom)',
+      varroa is not None and varroa['symptom_count'] == 3 and len(varroa['symptoms']) == 3
+      and 'ডানা কোঁকড়ানো' in varroa['symptoms'],
       f"symptom_count={varroa['symptom_count'] if varroa else '-'}")
 check('চিকিৎসার ধাপ গোনা ঠিক', varroa is not None and varroa['treat_steps'] == 3,
       f"treat_steps={varroa['treat_steps'] if varroa else '-'}")
@@ -270,6 +307,11 @@ r = c.post('/api/hives/NO-SUCH/events/', {'date': '2026-11-20', 'kind': 'other',
 check('অস্তিত্বহীন বাক্সে ঘটনা লিখলে ৪০৪ (আগে ৫০০)', r.status_code == 404,
       f'status={r.status_code}')
 
+r = c.post('/api/hives/MK-001/events/', {'date': '2026-11-20', 'kind': 'edit', 'note': 'x'},
+           content_type='application/json')
+check("নিরীক্ষার ধরন ('edit') হাতে লেখা যায় না (৪০০)", r.status_code == 400,
+      f'status={r.status_code}')
+
 # ---------- ৬. পাসওয়ার্ড বদলের endpoint (আগে ছিল না) ----------
 r = fresh.post('/api/auth/password/',
                {'old_password': 'test1234', 'new_password': 'test5678'},
@@ -282,8 +324,11 @@ check('নতুন পাসওয়ার্ড দিয়ে লগ ইন
 
 # ---------- ৭. স্প্রে নোটিশ → এলাকার খামারিদের সতর্কতা ----------
 cropper = Client()
-cropper.post('/api/auth/login/', {'phone': '01812345678', 'password': 'demo1234'},
-             content_type='application/json')
+r = cropper.post('/api/auth/login/', {'phone': '01812345678', 'password': 'demo1234'},
+                 content_type='application/json')
+check('কৃষকের প্রধান ফসল users.main_crop থেকে',
+      r.status_code == 200 and r.json()['user'].get('crop') == 'সরিষা',
+      f"status={r.status_code} crop={r.json()['user'].get('crop') if r.status_code == 200 else '-'}")
 before = Notification.objects.filter(kind='spray').count()
 r = cropper.post('/api/spray-alerts/', {
     'district': 'সিরাজগঞ্জ', 'upazila': 'উল্লাপাড়া', 'crop': 'সরিষা',
@@ -291,6 +336,8 @@ r = cropper.post('/api/spray-alerts/', {
     'notes': 'পরীক্ষা',
 }, content_type='application/json')
 check('POST /api/spray-alerts/', r.status_code == 201, f'status={r.status_code} {r.content[:120]}')
+check('স্প্রে নোটিশে ফসলের নাম সরাসরি', r.status_code == 201 and r.json().get('crop_name') == 'সরিষা',
+      str(r.json().get('crop_name') if r.status_code == 201 else '-'))
 # আইডিটা এখনই ধরে রাখা — শেষে পরিষ্কার করার সময় `r`-এ অন্য উত্তর থাকবে
 spray_alert_id = r.json().get('id') if r.status_code == 201 else None
 after = Notification.objects.filter(kind='spray').count()
@@ -335,7 +382,6 @@ check('CSRF token দিলে POST চলে', r.status_code == 200, f'status={
 from django.utils import timezone as dj_timezone  # noqa: E402
 
 from apps.farms.models import Harvest as HarvestModel  # noqa: E402
-from apps.farms.models import HiveEvent as HiveEventModel  # noqa: E402
 
 # procedure গুলো hive_events-এ ঘটনা লেখে — শেষে এর পরের সারিগুলো মোছা হয়
 proc_started_at = dj_timezone.now()
@@ -447,20 +493,26 @@ if temp_farm_id:
     c.post('/api/hives/MK-001/move/', {'farm': first_farm.pk},
            content_type='application/json')
 
-    # ---- audit trigger + middleware একসাথে ----
+    # ---- নিরীক্ষার trigger + middleware একসাথে ----
     # বাক্স সরানোয় hives টেবিল বদলেছে, তাই trg_hive_after_update
-    # audit_log-এ সারি লিখেছে। আর actor_id বসেছে কারণ
-    # apps/trust/middleware.py প্রতিটা request-এ @app_user_id সেট করে।
-    audit = AuditLog.objects.filter(table_name='hives', action='UPDATE').order_by('-id').first()
-    check('বাক্স সরানোয় trigger audit_log-এ সারি লিখেছে', audit is not None,
-          f'{AuditLog.objects.count()}টা audit সারি')
-    check('audit-এ "কে বদলাল" বসেছে (middleware → @app_user_id → trigger)',
+    # hive_events-এ kind='edit' সারি লিখেছে (আগে audit_log টেবিলে যেত)।
+    # আর actor_id বসেছে কারণ apps/trust/middleware.py প্রতিটা request-এ
+    # @app_user_id সেট করে।
+    audit = (HiveEventModel.objects.filter(kind='edit', hive__code='MK-001')
+             .order_by('-id').first())
+    check("বাক্স সরানোয় trigger hive_events-এ 'edit' সারি লিখেছে", audit is not None,
+          f"{HiveEventModel.objects.filter(kind__in=('edit', 'delete')).count()}টা নিরীক্ষার সারি")
+    check('নিরীক্ষায় "কে বদলাল" বসেছে (middleware → @app_user_id → trigger)',
           audit is not None and audit.actor_id == user_data.get('id'),
           f'actor={audit.actor_id if audit else "-"} user={user_data.get("id")}')
-    check('audit-এ আগের ও নতুন মান JSON-এ আছে',
-          audit is not None and audit.old_data.get('farm_id') != audit.new_data.get('farm_id'),
-          f'{audit.old_data.get("farm_id") if audit else "-"} → '
-          f'{audit.new_data.get("farm_id") if audit else "-"}')
+    check('নিরীক্ষার সারিতে বিবরণ আছে', audit is not None and bool(audit.note),
+          audit.note[:60] if audit else '-')
+
+    r = c.get('/api/hives/MK-001/events/')
+    kinds = {e['kind'] for e in r.json()} if r.status_code == 200 else set()
+    check("বাক্সের ইতিহাসে নিরীক্ষার সারি ('edit'/'delete') দেখানো হয় না",
+          r.status_code == 200 and not kinds & {'edit', 'delete'} and 'move' in kinds,
+          f'status={r.status_code} kinds={sorted(kinds)}')
 
 # ---- বেশি ঝুঁকির রোগের সতর্কতা ----
 # আগে 'varroa' (high risk) দিয়ে পরিদর্শন লেখা হয়েছে, তাই
@@ -492,11 +544,27 @@ r = other.post('/api/inspections/', {
 check('অন্য কারো বাক্সে পরিদর্শন লেখা আটকায় (৪০৩)', r.status_code == 403,
       f'status={r.status_code}')
 
+# ---- খামার, বাক্স আর মধুর হিসাব শুধু খামারি লেখেন (FarmerWritesOnly) ----
+# কৃষকের কাজ স্প্রে-র খবর, অ্যাডমিনের কাজ সবার তথ্য দেখা — নিজের খামার নেই
+for who, client in (('কৃষক', other), ('অ্যাডমিন', admin)):
+    r = client.post('/api/farms/', {'name': 'নিষেধ খামার', 'district': 'সিরাজগঞ্জ',
+                                    'upazila': 'উল্লাপাড়া'}, content_type='application/json')
+    check(f'{who} খামার বানাতে পারেন না (৪০৩)', r.status_code == 403, f'status={r.status_code}')
+    r = client.post('/api/harvests/', {'hive': by_code['MK-001']['id'], 'date': '2026-11-23',
+                                       'kg': 5}, content_type='application/json')
+    check(f'{who} মধুর হিসাব লিখতে পারেন না (৪০৩)', r.status_code == 403, f'status={r.status_code}')
+    r = client.get('/api/farms/')
+    check(f'{who} খামারের তালিকা খুললে খালি পান (২০০)', r.status_code == 200 and r.json() == [],
+          f'status={r.status_code}')
+
 # ---- কখনো পরিদর্শন না হওয়া বাক্স, রানী, অবস্থান, একই দিনে দুই পরিদর্শন ----
 r = c.post('/api/hives/', {'code': 'VF-NEW', 'farm': by_code['MK-001']['farm'],
                            'species': 'Apis cerana', 'frames': 8, 'state': 'রানীহীন'},
            content_type='application/json')
 check('POST /api/hives/ (নতুন বাক্স)', r.status_code == 201, f'status={r.status_code}')
+check('নতুন বাক্সের প্রজাতি নাম হিসেবে লেখা হলো',
+      r.status_code == 201 and r.json().get('species_name') == 'Apis cerana',
+      str(r.json().get('species_name') if r.status_code == 201 else '-'))
 r = c.post('/api/hives/remind-overdue/')
 check('কখনো পরিদর্শন না হওয়া বাক্সেও সতর্কতা চলে (আগে body NULL → ৪০০)',
       r.status_code == 200 and r.json().get('sent', 0) >= 1,
@@ -538,39 +606,11 @@ r = cropper.post('/api/spray-alerts/', {
 }, content_type='application/json')
 check('অচেনা উপজেলায় স্প্রে নোটিশ আটকায় (৪০০)', r.status_code == 400, f'status={r.status_code}')
 
-# ---- কমিউনিটি: পোস্ট, upvote চালু/বন্ধ, মন্তব্য ----
-from apps.community.models import Post as PostModel  # noqa: E402
-
-r = c.post('/api/community/posts/', {'category': 'qa', 'title': 'যাচাই পোস্ট', 'body': 'পরীক্ষা',
-                                     'tag_names': ['যাচাই']}, content_type='application/json')
-post_id = r.json().get('id') if r.status_code == 201 else None
-check('POST /api/community/posts/', r.status_code == 201, f'status={r.status_code}')
-if post_id:
-    r = c.post(f'/api/community/posts/{post_id}/upvote/')
-    check('upvote দিলে গণনা ১ (trigger)',
-          r.status_code == 200 and r.json() == {'upvotes': 1, 'upvoted': True},
-          f'status={r.status_code} {r.content[:60]}')
-    r = c.post(f'/api/community/posts/{post_id}/upvote/')
-    check('একজন দুবার upvote দিতে পারে না (UNIQUE → ৪০৯)', r.status_code == 409,
-          f'status={r.status_code}')
-    r = c.get('/api/community/posts/')
-    mine = next((p for p in r.json() if p['id'] == post_id), {})
-    check('পোস্টে "আমি upvote দিয়েছি" আর লেখকের জেলা আসে',
-          mine.get('upvoted') is True and mine.get('author_district') == 'সিরাজগঞ্জ',
-          f"upvoted={mine.get('upvoted')} district={mine.get('author_district')}")
-    r = c.delete(f'/api/community/posts/{post_id}/upvote/')
-    check('upvote তুলে নিলে গণনা ০ (trigger)',
-          r.status_code == 200 and r.json().get('upvotes') == 0,
-          f'status={r.status_code} {r.content[:60]}')
-    r = c.post(f'/api/community/posts/{post_id}/comments/', {'text': 'ভালো'},
-               content_type='application/json')
-    check('POST মন্তব্য', r.status_code == 201, f'status={r.status_code}')
-r = c.post('/api/community/posts/999999/comments/', {'text': 'x'}, content_type='application/json')
-check('না থাকা পোস্টে মন্তব্য ৪০৪ (আগে ৫০০)', r.status_code == 404, f'status={r.status_code}')
+# ---- কমিউনিটি (ফোরাম) সরানো হয়েছে ----
+r = c.get('/api/community/posts/')
+check('/api/community/ আর নেই (৪০৪)', r.status_code == 404, f'status={r.status_code}')
 
 # ---- যাচাইয়ের সারি সরানো ----
-if post_id:
-    PostModel.objects.filter(pk=post_id).delete()
 if backdated_id:
     InspectionModel.objects.filter(pk=backdated_id).delete()
 if new_harvest_id:
@@ -579,14 +619,14 @@ if new_inspection_id:
     InspectionModel.objects.filter(pk=new_inspection_id).delete()
 if temp_farm_id:
     Farm.objects.filter(pk=temp_farm_id).delete()
+# procedure আর নিরীক্ষার trigger দুটোই hive_events-এ লেখে
+# (trg_hive_after_update / trg_harvest_after_delete → kind='edit'/'delete') —
+# যাচাই শুরুর পরের সব সারি সরানো। পুরনো নিরীক্ষার সারিতে হাত দেওয়া হয় না।
 HiveEventModel.objects.filter(created_at__gte=proc_started_at).delete()
 
-# trigger গুলোও সারি বানায় — সেগুলোও সরানো দরকার:
-#   trg_inspection_disease_notify → kind='disease' সতর্কতা
-#   trg_hive_after_update / trg_harvest_after_delete → audit_log
-# seed-করা অবস্থায় এই দুই টেবিল খালি থাকে, তাই পুরোটাই মোছা হয়
+# trg_inspection_disease_notify → kind='disease' সতর্কতা; seed-করা অবস্থায়
+# এই ধরনের সতর্কতা থাকে না, তাই পুরোটাই মোছা হয়
 Notification.objects.filter(kind__in=['inspection', 'disease']).delete()
-AuditLog.objects.all().delete()
 
 
 # ---------- ৮. ডাটাবেজের CHECK constraint আসলেই আটকায় কিনা ----------

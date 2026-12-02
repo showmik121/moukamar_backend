@@ -3,11 +3,13 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.models import User
+from apps.alerts.models import SprayAlert
 from apps.common import bn_date, dict_rows, num, split_list
 
-from .models import BeeSpecies, Crop, Disease, Flora, Month, Symptom
-from .serializers import (BeeSpeciesSerializer, CropSerializer, DiseaseSerializer,
-                          FloraSerializer, MonthSerializer, SymptomSerializer)
+from .constants import BEE_SPECIES, CROPS, MONTHS
+from .models import Disease, DiseaseStep, Flora
+from .serializers import DiseaseSerializer, FloraSerializer
 
 
 class DiseaseList(generics.ListAPIView):
@@ -18,63 +20,103 @@ class DiseaseList(generics.ListAPIView):
 
     serializer_class = DiseaseSerializer
     permission_classes = [AllowAny]
-    queryset = Disease.objects.prefetch_related('symptoms', 'steps')
+    queryset = Disease.objects.prefetch_related('steps')
 
 
 class SymptomList(APIView):
-    """GET /api/symptoms/ — frontend-এর SYMPTOMS-এর মতো {কোড: নাম}।"""
+    """GET /api/symptoms/ — frontend-এর SYMPTOMS-এর মতো একটা map।
+
+    আগে {কোড: নাম} ছিল (symptoms টেবিল)। এখন লক্ষণ disease_steps-এর
+    kind='symptom' সারি, আলাদা কোড নেই — তাই key আর value দুটোই লক্ষণের
+    লেখা: {"ডানা কোঁকড়ানো": "ডানা কোঁকড়ানো", ...}। /api/diseases/-এর
+    `symptoms` তালিকাতেও একই লেখা থাকে, তাই মিলিয়ে ফিল্টার করা যায়।
+    """
 
     permission_classes = [AllowAny]
 
     def get(self, request):
-        return Response({s.code: s.name for s in Symptom.objects.all()})
+        texts = (DiseaseStep.objects.filter(kind='symptom')
+                 .order_by('text').values_list('text', flat=True).distinct())
+        return Response({text: text for text in texts})
 
 
 class FloraList(generics.ListAPIView):
     serializer_class = FloraSerializer
     permission_classes = [AllowAny]
-    queryset = Flora.objects.prefetch_related('blooms')
+    queryset = Flora.objects.all()
 
 
-class MonthList(generics.ListAPIView):
-    serializer_class = MonthSerializer
+class MonthList(APIView):
+    """GET /api/months/ — ১২ মাসের বাংলা নাম (আগে months টেবিল, এখন constants.py)।"""
+
     permission_classes = [AllowAny]
-    queryset = Month.objects.all()
+
+    def get(self, request):
+        return Response([{'month_no': no, 'name_bn': name} for no, name in MONTHS])
 
 
-class CropList(generics.ListAPIView):
-    serializer_class = CropSerializer
+class CropList(APIView):
+    """GET /api/crops/ — ফসলের তালিকা [{id, name}]।
+
+    crops টেবিল আর নেই — ফসল এখন সরাসরি নাম হিসেবে spray_alerts.crop
+    আর users.main_crop-এ থাকে। তালিকা = constants.py-এর CROPS, তারপর
+    ব্যবহারকারীরা নিজে লিখেছেন এমন বাকি নামগুলো। id শুধু ক্রমিক নম্বর
+    (১, ২, …) — ডাটাবেজের কোনো সারির id নয়।
+    """
+
     permission_classes = [AllowAny]
-    queryset = Crop.objects.all()
+
+    def get(self, request):
+        # order_by() — model-এর default ক্রম (created_at) DISTINCT-এ ঢুকে না পড়ে
+        used = set(SprayAlert.objects.order_by().values_list('crop', flat=True).distinct())
+        used |= set(User.objects.exclude(main_crop='').order_by()
+                    .values_list('main_crop', flat=True).distinct())
+        extra = sorted({name.strip() for name in used if name and name.strip()} - set(CROPS))
+        names = list(CROPS) + extra
+        return Response([{'id': i, 'name': name} for i, name in enumerate(names, start=1)])
 
 
-class BeeSpeciesList(generics.ListAPIView):
-    serializer_class = BeeSpeciesSerializer
+class BeeSpeciesList(APIView):
+    """GET /api/bee-species/ — মৌমাছির প্রকার (আগে bee_species টেবিল, এখন constants.py)।
+
+    id ক্রমিক নম্বর (seed-এর ক্রমে); তালিকা আগের মতো নাম ধরে সাজানো।
+    বাক্সে প্রজাতি এখন নাম হিসেবে লেখা হয় (hives.species), id দিয়ে নয়।
+    """
+
     permission_classes = [AllowAny]
-    queryset = BeeSpecies.objects.all()
+
+    def get(self, request):
+        rows = [{'id': i, **row} for i, row in enumerate(BEE_SPECIES, start=1)]
+        return Response(sorted(rows, key=lambda r: r['name']))
 
 
 class DiseaseSymptomMatrix(APIView):
     """GET /api/disease-symptoms/ — রোগ ও তার লক্ষণ এক সারিতে।
 
-    `v_disease_symptoms` ভিউ থেকে — M:N junction-এর GROUP_CONCAT করা রূপ।
+    `v_disease_symptoms` ভিউ থেকে — disease_steps-এর kind='symptom' সারির
+    GROUP_CONCAT করা রূপ। লক্ষণের আলাদা কোড আর নেই (ভিউতে symptom_codes
+    কলামও নেই), তাই `symptoms`-এও লক্ষণের লেখা — /api/symptoms/-এর key-র সাথে মেলে।
     """
 
     permission_classes = [AllowAny]
 
     def get(self, request):
         rows = dict_rows('SELECT * FROM v_disease_symptoms ORDER BY risk, disease')
-        return Response([{
-            'code': r['disease_code'],
-            'disease': r['disease'],
-            'kind': r['kind'],
-            'risk': r['risk'],
-            'symptom_count': r['symptom_count'],
-            'symptoms': split_list(r['symptom_codes']),
-            'symptom_names': [s.strip() for s in (r['symptom_names'] or '').split('·') if s.strip()],
-            'treat_steps': r['treat_steps'],
-            'prevent_steps': r['prevent_steps'],
-        } for r in rows])
+        result = []
+        for r in rows:
+            names = [s.strip() for s in (r['symptom_names'] or '').split('·') if s.strip()]
+            result.append({
+                'code': r['disease_code'],
+                'disease': r['disease'],
+                'kind': r['kind'],
+                'risk': r['risk'],
+                'symptom_count': r['symptom_count'],
+                'symptoms': names,
+                'symptom_names': names,
+                'treat_steps': r['treat_steps'],
+                'prevent_steps': r['prevent_steps'],
+            })
+        return Response(result)
 
 
 class OutbreakList(APIView):
@@ -115,8 +157,8 @@ class FarmerList(APIView):
     """GET /api/farmers/?district=&upazila=&flora= — খামারি তালিকা।
 
     পুরো জোড়া লাগানোর কাজটা `v_farmer_directory` ভিউ করে — বাক্স গোনা,
-    মোট মধু, ফুলের তালিকা, অবস্থান (খামারের না থাকলে জেলার)। আগে এটা
-    Python-এ কয়েকটা query করে করা হতো।
+    মোট মধু, ফুলের তালিকা (মধু সংগ্রহ থেকে), অবস্থান (খামারের না থাকলে
+    জেলার)। আগে এটা Python-এ কয়েকটা query করে করা হতো।
 
     লগ ইন লাগে — তালিকায় খামারিদের ফোন নম্বর আর খামারের অবস্থান থাকে,
     আগে এটা লগ ইন ছাড়াই যে কেউ দেখতে পেত।
@@ -137,12 +179,15 @@ class FarmerList(APIView):
             sql += ' AND upazila = %s'
             params.append(upazila)
         if flora:
-            # EXISTS — ভিউয়ের comma-জোড়া লেখায় LIKE করার চেয়ে নির্ভরযোগ্য
+            # EXISTS — ভিউয়ের comma-জোড়া লেখায় LIKE করার চেয়ে নির্ভরযোগ্য।
+            # খামারির ফুল = তাঁর খামারের বাক্সগুলোর মধু সংগ্রহে যে ফুল আছে
+            # (আগে farm_flora junction-এ হাতে লেখা থাকত)
             sql += """ AND EXISTS (
                            SELECT 1
-                             FROM farm_flora ff
-                             JOIN flora fl ON fl.id = ff.flora_id
-                             JOIN farms f  ON f.id = ff.farm_id
+                             FROM harvests hv
+                             JOIN flora fl ON fl.id = hv.flora_id
+                             JOIN hives h  ON h.id = hv.hive_id
+                             JOIN farms f  ON f.id = h.farm_id
                             WHERE f.owner_id = v_farmer_directory.user_id
                               AND fl.name = %s)"""
             params.append(flora)

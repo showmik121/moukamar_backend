@@ -2,6 +2,8 @@
 
 আগে Python-এ করা হিসাব আর কলামে জমানো derived মান — দুটোই এখন ভিউতে,
 তাই অ্যাপ আর সরাসরি SQL দুই দিক থেকেই একই উত্তর আসে।
+
+এখন এটা sql/legacy/-এর হিমায়িত কপি পড়ে (পুরনো ৩০ টেবিলের জন্য লেখা), নতুন ১৫ টেবিলের SQL চালায় 0013_rebuild।
 """
 
 from django.db import migrations
@@ -16,5 +18,5 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        sql_file_operation('05_views.sql', '05_views_down.sql'),
+        sql_file_operation('legacy/05_views.sql', 'legacy/05_views_down.sql'),
     ]

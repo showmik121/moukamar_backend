@@ -26,7 +26,7 @@ class SprayAlertListCreate(generics.ListCreateAPIView):
     serializer_class = SprayAlertSerializer
 
     def get_queryset(self):
-        qs = SprayAlert.objects.select_related('upazila__district', 'crop', 'cropper')
+        qs = SprayAlert.objects.select_related('upazila__district', 'cropper')
         user = self.request.user
         # খামারি নিজের উপজেলার নোটিশ দেখেন, কৃষক নিজের দেওয়া নোটিশ
         if user.role == 'farmer' and user.upazila_id:

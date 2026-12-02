@@ -81,13 +81,27 @@ ROLLBACK;
 
 
 SELECT '===== ৪. ফুল কম মৌসুমের event-এর শর্ত =====' AS ধাপ;
--- ev_dearth_season_notice মাসের ১ তারিখে দেখে সামনের মাসে ফুল কম কিনা
-SELECT m.month_no                                   AS `মাস নম্বর`,
-       m.name_bn                                    AS `মাস`,
-       IF(fn_is_dearth_month(m.month_no), 'ফুল কম', 'ফুল আছে') AS `অবস্থা`,
-       IF(fn_is_dearth_month(m.month_no), 'খবর যাবে', '—')     AS `event কী করবে`
-  FROM months m
- ORDER BY m.month_no;
+-- ev_dearth_season_notice মাসের ১ তারিখে দেখে সামনের মাসে ফুল কম কিনা।
+-- months টেবিল নেই — ১–১২ recursive CTE দিয়ে, নাম ELT দিয়ে (event-এর
+-- ভেতরেও ঠিক এভাবেই নাম আসে)।
+WITH RECURSIVE m (n) AS (
+    SELECT 1
+    UNION ALL
+    SELECT n + 1 FROM m WHERE n < 12
+)
+SELECT m.n                                          AS `মাস নম্বর`,
+       ELT(m.n, 'জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন',
+                'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর') AS `মাস`,
+       IF(fn_is_dearth_month(m.n), 'ফুল কম', 'ফুল আছে') AS `অবস্থা`,
+       IF(fn_is_dearth_month(m.n), 'খবর যাবে', '—')     AS `event কী করবে`
+  FROM m
+ ORDER BY m.n;
+
+-- কোন ফুল কোন মাস থেকে কোন মাস (১২ → ২ মানে বছর পেরিয়ে)
+SELECT name AS ফুল, bloom_from AS `থেকে`, bloom_to AS `পর্যন্ত`,
+       IF(is_dearth, 'ফুল কম মৌসুম', '') AS নোট
+  FROM flora
+ ORDER BY bloom_from;
 
 
 SELECT '===== ৫. ডাটাবেজের ব্যবহারকারী ও ROLE =====' AS ধাপ;
@@ -107,7 +121,7 @@ SELECT CONCAT(TO_USER, '@', TO_HOST) AS `ব্যবহারকারী`,
 
 SELECT '===== ৬. কে কী করতে পারে =====' AS ধাপ;
 
-SELECT '-- mk_role_app: পুরো ডাটাবেজ পড়া + routine চালানো --' AS নোট;
+SELECT '-- mk_role_app: পুরো ডাটাবেজ পড়া-লেখা + routine চালানো --' AS নোট;
 SHOW GRANTS FOR 'mk_role_app';
 
 SELECT '-- mk_role_readonly: শুধু পড়া --' AS নোট;
@@ -117,23 +131,23 @@ SELECT '-- mk_role_owner: সব --' AS নোট;
 SHOW GRANTS FOR 'mk_role_owner';
 
 
-SELECT '===== ৭. audit_log-এ অ্যাপের কী অনুমতি আছে =====' AS ধাপ;
--- লেখার অনুমতি টেবিল ধরে ধরে দেওয়া হয়েছে, audit_log বাদ দিয়ে।
--- তাই এই টেবিলটা তালিকায় থাকবে না।
-SELECT TABLE_NAME     AS `টেবিল`,
+SELECT '===== ৭. অ্যাপ কোন স্তরে লিখতে পারে =====' AS ধাপ;
+-- লেখার অনুমতি পুরো database-এর উপর একটা GRANT দিয়ে (moukhamar_db.*)।
+-- আগে audit_log-কে বাদ দিতে টেবিল ধরে ধরে GRANT দিতে হতো; এখন
+-- নিরীক্ষার হিসাব hive_events-এ, যেখানে অ্যাপ নিজেও লেখে — তাই বাদ
+-- দেওয়ার কিছু নেই।
+SELECT TABLE_SCHEMA   AS `ডাটাবেজ`,
        PRIVILEGE_TYPE AS `অনুমতি`
-  FROM information_schema.TABLE_PRIVILEGES
+  FROM information_schema.SCHEMA_PRIVILEGES
  WHERE GRANTEE LIKE '%mk_role_app%'
-   AND TABLE_NAME IN ('audit_log', 'hives', 'harvests')
- ORDER BY TABLE_NAME, PRIVILEGE_TYPE;
+ ORDER BY PRIVILEGE_TYPE;
 
-SELECT 'audit_log উপরের তালিকায় নেই — অর্থাৎ অ্যাপ ওটায় লিখতে পারে না' AS নোট;
-
-SELECT '-- তবু trigger লিখতে পারে, কারণ trigger DEFINER-এর অনুমতিতে চলে --' AS নোট;
+SELECT '-- trigger চলে DEFINER-এর অনুমতিতে, যে ডেকেছে তার নয় --' AS নোট;
 SELECT TRIGGER_NAME AS `ট্রিগার`, DEFINER AS `কার অনুমতিতে চলে`
   FROM information_schema.TRIGGERS
  WHERE TRIGGER_SCHEMA = DATABASE()
-   AND TRIGGER_NAME LIKE '%audit%' OR TRIGGER_NAME LIKE 'trg_hive_after%'
+   AND TRIGGER_NAME IN ('trg_hive_after_update', 'trg_hive_after_delete',
+                        'trg_harvest_after_update', 'trg_harvest_after_delete')
  ORDER BY TRIGGER_NAME;
 
 

@@ -46,6 +46,9 @@ INSTALLED_APPS = [
     'apps.reference',
     'apps.farms',
     'apps.alerts',
+    # community-র আর কোনো model নেই (ফোরাম সরানো হয়েছে), trust-এর শুধু
+    # middleware আছে — দুটোই থাকছে কারণ dbschema-র 0001 migration এদের
+    # 0001_initial-এর উপর নির্ভর করে
     'apps.community',
     'apps.trust',
     # শুধু migration রাখে — sql/ ফোল্ডারের হাতে লেখা CHECK, index, view,
@@ -62,8 +65,9 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    # AuthenticationMiddleware-এর পরে থাকতে হবে — audit_log-এর trigger
-    # যাতে জানে কে সারিটা বদলাল (sql/08_triggers.sql দেখুন)
+    # AuthenticationMiddleware-এর পরে থাকতে হবে — নিরীক্ষার trigger
+    # (hive_events-এ 'edit'/'delete' সারি) যাতে জানে কে সারিটা বদলাল
+    # (sql/08_triggers.sql দেখুন)
     'apps.trust.middleware.AuditUserMiddleware',
 ]
 

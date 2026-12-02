@@ -1,4 +1,7 @@
-"""sql/06_functions.sql — ৮টা stored FUNCTION।"""
+"""sql/06_functions.sql — ৮টা stored FUNCTION।
+
+এখন এটা sql/legacy/-এর হিমায়িত কপি পড়ে (পুরনো ৩০ টেবিলের জন্য লেখা), নতুন ১৫ টেবিলের SQL চালায় 0013_rebuild।
+"""
 
 from django.db import migrations
 
@@ -12,5 +15,5 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        sql_file_operation('06_functions.sql', '06_functions_down.sql'),
+        sql_file_operation('legacy/06_functions.sql', 'legacy/06_functions_down.sql'),
     ]

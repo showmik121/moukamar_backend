@@ -1,7 +1,10 @@
 -- =====================================================================
--- ১০ — seed ডাটা
+-- ১০ — seed ডাটা (জেলা, উপজেলা, রোগ, ফুল)
 -- এই ফাইলটা হাতে লেখা নয় — frontend-এর data.js ও bd-locations.js থেকে
--- scratchpad/gen_seed.js দিয়ে তৈরি। ডাটা বদলালে আবার তৈরি করতে হবে।
+-- sql/gen_seed.js দিয়ে তৈরি। ডাটা বদলালে আবার তৈরি করতে হবে।
+--
+-- নতুন (খালি) ডাটাবেজে সব migration-এর পরে একবার চলে
+-- (deploy/bootstrap.py seed-reference, diseases খালি থাকলে)।
 --
 -- চালান:  .\db.ps1 -File sql\10_seed.sql
 -- =====================================================================
@@ -9,23 +12,7 @@
 SET NAMES utf8mb4;
 START TRANSACTION;
 
--- ১. মাস (ফুলের ক্যালেন্ডারের lookup)
-INSERT INTO months (month_no, name_bn) VALUES
-  (1, 'জানুয়ারি'),
-  (2, 'ফেব্রুয়ারি'),
-  (3, 'মার্চ'),
-  (4, 'এপ্রিল'),
-  (5, 'মে'),
-  (6, 'জুন'),
-  (7, 'জুলাই'),
-  (8, 'আগস্ট'),
-  (9, 'সেপ্টেম্বর'),
-  (10, 'অক্টোবর'),
-  (11, 'নভেম্বর'),
-  (12, 'ডিসেম্বর')
-ON DUPLICATE KEY UPDATE name_bn = VALUES(name_bn);
-
--- ২. জেলা — 64টি, স্থানাঙ্ক DISTRICT_CENTERS থেকে
+-- ১. জেলা — 64টি, স্থানাঙ্ক DISTRICT_CENTERS থেকে
 INSERT INTO districts (name, lat, lng) VALUES
   ('ঢাকা', 23.8103, 90.4125),
   ('গাজীপুর', 24.0023, 90.4264),
@@ -93,7 +80,7 @@ INSERT INTO districts (name, lat, lng) VALUES
   ('শেরপুর', 25.0205, 90.0153)
 ON DUPLICATE KEY UPDATE lat = VALUES(lat), lng = VALUES(lng);
 
--- ৩. উপজেলা — 501টি (জেলার সাথে 1:M)
+-- ২. উপজেলা — 501টি (জেলার সাথে 1:M)
 INSERT INTO upazilas (district_id, name) VALUES
   ((SELECT id FROM districts WHERE name = 'ঢাকা'), 'সাভার'),
   ((SELECT id FROM districts WHERE name = 'ঢাকা'), 'ধামরাই'),
@@ -598,44 +585,13 @@ INSERT INTO upazilas (district_id, name) VALUES
   ((SELECT id FROM districts WHERE name = 'শেরপুর'), 'সদর')
 ON DUPLICATE KEY UPDATE name = VALUES(name);
 
--- ৪. মৌমাছির প্রকার (bees.html)
-INSERT INTO bee_species (name, sci_name, note) VALUES
-  ('Apis mellifera', 'Apis mellifera', 'ইউরোপীয় মধু মৌমাছি — বাংলাদেশে বাণিজ্যিক চাষে সবচেয়ে বেশি ব্যবহৃত'),
-  ('Apis cerana', 'Apis cerana indica', 'দেশি মৌমাছি — ছোট বাক্সে পালন করা যায়, রোগ সহনশীল'),
-  ('Apis dorsata', 'Apis dorsata', 'বড় মৌমাছি — সুন্দরবনের প্রাকৃতিক চাক, পালন করা যায় না'),
-  ('Apis florea', 'Apis florea', 'ক্ষুদে মৌমাছি — ছোট চাক, মধু কম')
-ON DUPLICATE KEY UPDATE sci_name = VALUES(sci_name), note = VALUES(note);
+-- মৌমাছির প্রজাতি (hives.species) আর ফসল (spray_alerts.crop,
+-- users.main_crop) এখন সাধারণ লেখা — আলাদা টেবিল নেই, তাই এখানে
+-- ঢোকানোর কিছু নেই। আগের তালিকা ছিল:
+--   প্রজাতি: Apis mellifera, Apis cerana, Apis dorsata, Apis florea
+--   ফসল:    সরিষা, ধান, গম, ভুট্টা, আলু, লিচু, আম, সবজি, তিল, কালোজিরা, ধনিয়া
 
--- ৫. ফসল (কৃষকের স্প্রে নোটিশে লাগে)
-INSERT INTO crops (name) VALUES
-  ('সরিষা'),
-  ('ধান'),
-  ('গম'),
-  ('ভুট্টা'),
-  ('আলু'),
-  ('লিচু'),
-  ('আম'),
-  ('সবজি'),
-  ('তিল'),
-  ('কালোজিরা'),
-  ('ধনিয়া')
-ON DUPLICATE KEY UPDATE name = VALUES(name);
-
--- ৬. লক্ষণ — 10টি (diseases.html-এ এগুলো বাছা হয়)
-INSERT INTO symptoms (code, name) VALUES
-  ('s1', 'ডানা কোঁকড়ানো'),
-  ('s2', 'গায়ে লাল ফোঁটা'),
-  ('s3', 'কলোনি দুর্বল'),
-  ('s4', 'লার্ভা কালো'),
-  ('s5', 'মোমে সুতার জাল'),
-  ('s6', 'বাক্সের সামনে মরা মৌমাছি'),
-  ('s7', 'লার্ভা থলের মতো'),
-  ('s8', 'বাজে গন্ধ'),
-  ('s9', 'ফ্রেমে সুড়ঙ্গ'),
-  ('s10', 'বাক্সের মুখে পোকার ভিড়')
-ON DUPLICATE KEY UPDATE name = VALUES(name);
-
--- ৭. রোগ ও শত্রু — 8টি
+-- ৩. রোগ ও শত্রু — 8টি
 INSERT INTO diseases (code, name, kind, risk, cause, spread) VALUES
   ('varroa', 'ভ্যারোয়া মাইট', 'পরজীবী মাইট', 'high', '', ''),
   ('tropi', 'ট্রপিলেল্যাপস মাইট', 'পরজীবী মাইট', 'high', '', ''),
@@ -647,32 +603,14 @@ INSERT INTO diseases (code, name, kind, risk, cause, spread) VALUES
   ('bird', 'সুইচোরা পাখি', 'শত্রু', 'low', '', '')
 ON DUPLICATE KEY UPDATE name = VALUES(name), kind = VALUES(kind), risk = VALUES(risk);
 
--- ৮. রোগ ↔ লক্ষণ junction — 19 জোড়া
---    লক্ষণ বাছলে রোগ বের হওয়ার পুরো কাজটা এই টেবিলের উপর দাঁড়ানো
-INSERT IGNORE INTO disease_symptoms (disease_id, symptom_id) VALUES
-  ((SELECT id FROM diseases WHERE code = 'varroa'), (SELECT id FROM symptoms WHERE code = 's1')),
-  ((SELECT id FROM diseases WHERE code = 'varroa'), (SELECT id FROM symptoms WHERE code = 's2')),
-  ((SELECT id FROM diseases WHERE code = 'varroa'), (SELECT id FROM symptoms WHERE code = 's3')),
-  ((SELECT id FROM diseases WHERE code = 'tropi'), (SELECT id FROM symptoms WHERE code = 's1')),
-  ((SELECT id FROM diseases WHERE code = 'tropi'), (SELECT id FROM symptoms WHERE code = 's3')),
-  ((SELECT id FROM diseases WHERE code = 'tropi'), (SELECT id FROM symptoms WHERE code = 's6')),
-  ((SELECT id FROM diseases WHERE code = 'waxmoth'), (SELECT id FROM symptoms WHERE code = 's5')),
-  ((SELECT id FROM diseases WHERE code = 'waxmoth'), (SELECT id FROM symptoms WHERE code = 's9')),
-  ((SELECT id FROM diseases WHERE code = 'waxmoth'), (SELECT id FROM symptoms WHERE code = 's3')),
-  ((SELECT id FROM diseases WHERE code = 'sacbrood'), (SELECT id FROM symptoms WHERE code = 's7')),
-  ((SELECT id FROM diseases WHERE code = 'sacbrood'), (SELECT id FROM symptoms WHERE code = 's4')),
-  ((SELECT id FROM diseases WHERE code = 'sacbrood'), (SELECT id FROM symptoms WHERE code = 's3')),
-  ((SELECT id FROM diseases WHERE code = 'foulbrood'), (SELECT id FROM symptoms WHERE code = 's4')),
-  ((SELECT id FROM diseases WHERE code = 'foulbrood'), (SELECT id FROM symptoms WHERE code = 's8')),
-  ((SELECT id FROM diseases WHERE code = 'foulbrood'), (SELECT id FROM symptoms WHERE code = 's3')),
-  ((SELECT id FROM diseases WHERE code = 'hornet'), (SELECT id FROM symptoms WHERE code = 's6')),
-  ((SELECT id FROM diseases WHERE code = 'hornet'), (SELECT id FROM symptoms WHERE code = 's10')),
-  ((SELECT id FROM diseases WHERE code = 'ant'), (SELECT id FROM symptoms WHERE code = 's10')),
-  ((SELECT id FROM diseases WHERE code = 'bird'), (SELECT id FROM symptoms WHERE code = 's3'));
-
--- ৯. রোগের লক্ষণ-বর্ণনা, প্রতিরোধ ও চিকিৎসার ধাপ — 48টি
---    আগে এগুলো diseases টেবিলের তিনটা TEXT কলামে JSON string ছিল (1NF ভাঙত)
+-- ৪. রোগের ধাপ — 67টি (এর মধ্যে লক্ষণ 19টি)
+--    kind = 'symptom' → ছোট লক্ষণের নাম (আগে symptoms + disease_symptoms
+--                       টেবিলে ছিল); এক লক্ষণ কয়েক রোগে থাকলে লেখা হুবহু এক
+--    kind = 'sign' / 'prevent' / 'treat' → লক্ষণের বর্ণনা, প্রতিরোধ, চিকিৎসা
 INSERT INTO disease_steps (disease_id, kind, step_no, text) VALUES
+  ((SELECT id FROM diseases WHERE code = 'varroa'), 'symptom', 1, 'ডানা কোঁকড়ানো'),
+  ((SELECT id FROM diseases WHERE code = 'varroa'), 'symptom', 2, 'গায়ে লাল ফোঁটা'),
+  ((SELECT id FROM diseases WHERE code = 'varroa'), 'symptom', 3, 'কলোনি দুর্বল'),
   ((SELECT id FROM diseases WHERE code = 'varroa'), 'sign', 1, 'মৌমাছির ডানা কোঁকড়ানো বা বিকৃত'),
   ((SELECT id FROM diseases WHERE code = 'varroa'), 'sign', 2, 'গায়ে লালচে-বাদামি ছোট মাইট'),
   ((SELECT id FROM diseases WHERE code = 'varroa'), 'sign', 3, 'কলোনি ধীরে ধীরে দুর্বল'),
@@ -682,6 +620,9 @@ INSERT INTO disease_steps (disease_id, kind, step_no, text) VALUES
   ((SELECT id FROM diseases WHERE code = 'varroa'), 'treat', 1, 'অনুমোদিত মাইটনাশক'),
   ((SELECT id FROM diseases WHERE code = 'varroa'), 'treat', 2, 'মধু মৌসুমের বাইরে প্রয়োগ'),
   ((SELECT id FROM diseases WHERE code = 'varroa'), 'treat', 3, 'চিকিৎসার তারিখ রেকর্ড রাখা'),
+  ((SELECT id FROM diseases WHERE code = 'tropi'), 'symptom', 1, 'ডানা কোঁকড়ানো'),
+  ((SELECT id FROM diseases WHERE code = 'tropi'), 'symptom', 2, 'কলোনি দুর্বল'),
+  ((SELECT id FROM diseases WHERE code = 'tropi'), 'symptom', 3, 'বাক্সের সামনে মরা মৌমাছি'),
   ((SELECT id FROM diseases WHERE code = 'tropi'), 'sign', 1, 'বিকৃত ডানার মৌমাছি'),
   ((SELECT id FROM diseases WHERE code = 'tropi'), 'sign', 2, 'বাক্সের সামনে হামাগুড়ি দেওয়া মৌমাছি'),
   ((SELECT id FROM diseases WHERE code = 'tropi'), 'sign', 3, 'ব্রুড এলোমেলো'),
@@ -689,6 +630,9 @@ INSERT INTO disease_steps (disease_id, kind, step_no, text) VALUES
   ((SELECT id FROM diseases WHERE code = 'tropi'), 'prevent', 2, 'নিয়মিত পরিদর্শন'),
   ((SELECT id FROM diseases WHERE code = 'tropi'), 'treat', 1, 'অনুমোদিত মাইটনাশক'),
   ((SELECT id FROM diseases WHERE code = 'tropi'), 'treat', 2, 'কৃষি কর্মকর্তার পরামর্শ'),
+  ((SELECT id FROM diseases WHERE code = 'waxmoth'), 'symptom', 1, 'কলোনি দুর্বল'),
+  ((SELECT id FROM diseases WHERE code = 'waxmoth'), 'symptom', 2, 'মোমে সুতার জাল'),
+  ((SELECT id FROM diseases WHERE code = 'waxmoth'), 'symptom', 3, 'ফ্রেমে সুড়ঙ্গ'),
   ((SELECT id FROM diseases WHERE code = 'waxmoth'), 'sign', 1, 'মোমের উপর সুতার মতো জাল'),
   ((SELECT id FROM diseases WHERE code = 'waxmoth'), 'sign', 2, 'ফ্রেমে সুড়ঙ্গ'),
   ((SELECT id FROM diseases WHERE code = 'waxmoth'), 'sign', 3, 'দুর্বল কলোনিতে বেশি'),
@@ -696,6 +640,9 @@ INSERT INTO disease_steps (disease_id, kind, step_no, text) VALUES
   ((SELECT id FROM diseases WHERE code = 'waxmoth'), 'prevent', 2, 'খালি ফ্রেম সংরক্ষণে সাবধানতা'),
   ((SELECT id FROM diseases WHERE code = 'waxmoth'), 'treat', 1, 'আক্রান্ত ফ্রেম সরানো'),
   ((SELECT id FROM diseases WHERE code = 'waxmoth'), 'treat', 2, 'বাক্স পরিষ্কার'),
+  ((SELECT id FROM diseases WHERE code = 'sacbrood'), 'symptom', 1, 'কলোনি দুর্বল'),
+  ((SELECT id FROM diseases WHERE code = 'sacbrood'), 'symptom', 2, 'লার্ভা কালো'),
+  ((SELECT id FROM diseases WHERE code = 'sacbrood'), 'symptom', 3, 'লার্ভা থলের মতো'),
   ((SELECT id FROM diseases WHERE code = 'sacbrood'), 'sign', 1, 'লার্ভা থলের মতো ফুলে যায়'),
   ((SELECT id FROM diseases WHERE code = 'sacbrood'), 'sign', 2, 'পরে কালচে হয়'),
   ((SELECT id FROM diseases WHERE code = 'sacbrood'), 'sign', 3, 'কলোনি দুর্বল'),
@@ -703,6 +650,9 @@ INSERT INTO disease_steps (disease_id, kind, step_no, text) VALUES
   ((SELECT id FROM diseases WHERE code = 'sacbrood'), 'prevent', 2, 'পর্যাপ্ত খাবার'),
   ((SELECT id FROM diseases WHERE code = 'sacbrood'), 'treat', 1, 'রানী বদল'),
   ((SELECT id FROM diseases WHERE code = 'sacbrood'), 'treat', 2, 'আক্রান্ত ফ্রেম সরানো'),
+  ((SELECT id FROM diseases WHERE code = 'foulbrood'), 'symptom', 1, 'কলোনি দুর্বল'),
+  ((SELECT id FROM diseases WHERE code = 'foulbrood'), 'symptom', 2, 'লার্ভা কালো'),
+  ((SELECT id FROM diseases WHERE code = 'foulbrood'), 'symptom', 3, 'বাজে গন্ধ'),
   ((SELECT id FROM diseases WHERE code = 'foulbrood'), 'sign', 1, 'লার্ভা বাদামি-কালো'),
   ((SELECT id FROM diseases WHERE code = 'foulbrood'), 'sign', 2, 'বাজে গন্ধ'),
   ((SELECT id FROM diseases WHERE code = 'foulbrood'), 'sign', 3, 'ব্রুড ছোপ ছোপ'),
@@ -710,64 +660,42 @@ INSERT INTO disease_steps (disease_id, kind, step_no, text) VALUES
   ((SELECT id FROM diseases WHERE code = 'foulbrood'), 'prevent', 2, 'অন্যের বাক্স থেকে ফ্রেম না নেওয়া'),
   ((SELECT id FROM diseases WHERE code = 'foulbrood'), 'treat', 1, 'দ্রুত কৃষি কর্মকর্তাকে জানানো'),
   ((SELECT id FROM diseases WHERE code = 'foulbrood'), 'treat', 2, 'আক্রান্ত বাক্স আলাদা রাখা'),
+  ((SELECT id FROM diseases WHERE code = 'hornet'), 'symptom', 1, 'বাক্সের সামনে মরা মৌমাছি'),
+  ((SELECT id FROM diseases WHERE code = 'hornet'), 'symptom', 2, 'বাক্সের মুখে পোকার ভিড়'),
   ((SELECT id FROM diseases WHERE code = 'hornet'), 'sign', 1, 'বাক্সের মুখে ভীমরুল ঘুরছে'),
   ((SELECT id FROM diseases WHERE code = 'hornet'), 'sign', 2, 'মরা মৌমাছি'),
   ((SELECT id FROM diseases WHERE code = 'hornet'), 'prevent', 1, 'বাক্সের মুখ ছোট রাখা'),
   ((SELECT id FROM diseases WHERE code = 'hornet'), 'prevent', 2, 'ভীমরুলের বাসা খোঁজা'),
   ((SELECT id FROM diseases WHERE code = 'hornet'), 'treat', 1, 'ফাঁদ ব্যবহার'),
+  ((SELECT id FROM diseases WHERE code = 'ant'), 'symptom', 1, 'বাক্সের মুখে পোকার ভিড়'),
   ((SELECT id FROM diseases WHERE code = 'ant'), 'sign', 1, 'বাক্সের পায়ে পিঁপড়ার সারি'),
   ((SELECT id FROM diseases WHERE code = 'ant'), 'prevent', 1, 'স্ট্যান্ডের পা পানিতে রাখা'),
   ((SELECT id FROM diseases WHERE code = 'ant'), 'treat', 1, 'স্ট্যান্ড পরিষ্কার'),
+  ((SELECT id FROM diseases WHERE code = 'bird'), 'symptom', 1, 'কলোনি দুর্বল'),
   ((SELECT id FROM diseases WHERE code = 'bird'), 'sign', 1, 'খামারের আশেপাশে পাখির ঝাঁক'),
   ((SELECT id FROM diseases WHERE code = 'bird'), 'prevent', 1, 'খামারের জায়গা বদল'),
   ((SELECT id FROM diseases WHERE code = 'bird'), 'treat', 1, '—')
 ON DUPLICATE KEY UPDATE text = VALUES(text);
 
--- ১০. ফুল — 7টি
-INSERT INTO flora (name, where_found, is_dearth) VALUES
-  ('সরিষা', 'সিরাজগঞ্জ, পাবনা, টাঙ্গাইল', 0),
-  ('কালোজিরা', 'ফরিদপুর, মাদারীপুর', 0),
-  ('ধনিয়া', 'ফরিদপুর, রাজবাড়ী', 0),
-  ('লিচু', 'দিনাজপুর, পাবনা, নাটোর', 0),
-  ('সুন্দরবনের ফুল', 'সাতক্ষীরা, খুলনা', 0),
-  ('তিল', 'ফরিদপুর, পটুয়াখালী', 0),
-  ('বর্ষা — ফুল কম', 'সারা দেশ', 1)
-ON DUPLICATE KEY UPDATE where_found = VALUES(where_found), is_dearth = VALUES(is_dearth);
-
--- ১১. ফুল ↔ মাস junction — 19 জোড়া
---    আগে flora.months কলামে "[12,1,2]" string ছিল
-INSERT IGNORE INTO flora_blooms (flora_id, month_id) VALUES
-  ((SELECT id FROM flora WHERE name = 'সরিষা'), 12),
-  ((SELECT id FROM flora WHERE name = 'সরিষা'), 1),
-  ((SELECT id FROM flora WHERE name = 'সরিষা'), 2),
-  ((SELECT id FROM flora WHERE name = 'কালোজিরা'), 1),
-  ((SELECT id FROM flora WHERE name = 'কালোজিরা'), 2),
-  ((SELECT id FROM flora WHERE name = 'কালোজিরা'), 3),
-  ((SELECT id FROM flora WHERE name = 'ধনিয়া'), 1),
-  ((SELECT id FROM flora WHERE name = 'ধনিয়া'), 2),
-  ((SELECT id FROM flora WHERE name = 'লিচু'), 3),
-  ((SELECT id FROM flora WHERE name = 'লিচু'), 4),
-  ((SELECT id FROM flora WHERE name = 'সুন্দরবনের ফুল'), 4),
-  ((SELECT id FROM flora WHERE name = 'সুন্দরবনের ফুল'), 5),
-  ((SELECT id FROM flora WHERE name = 'সুন্দরবনের ফুল'), 6),
-  ((SELECT id FROM flora WHERE name = 'তিল'), 5),
-  ((SELECT id FROM flora WHERE name = 'তিল'), 6),
-  ((SELECT id FROM flora WHERE name = 'বর্ষা — ফুল কম'), 6),
-  ((SELECT id FROM flora WHERE name = 'বর্ষা — ফুল কম'), 7),
-  ((SELECT id FROM flora WHERE name = 'বর্ষা — ফুল কম'), 8),
-  ((SELECT id FROM flora WHERE name = 'বর্ষা — ফুল কম'), 9);
+-- ৫. ফুল — 7টি, কোন মাস থেকে কোন মাস ফোটে সহ
+--    from > to হলে বছর পেরিয়ে যায় (১২ → ২ = ডিসেম্বর, জানুয়ারি, ফেব্রুয়ারি)
+INSERT INTO flora (name, where_found, is_dearth, bloom_from, bloom_to) VALUES
+  ('সরিষা', 'সিরাজগঞ্জ, পাবনা, টাঙ্গাইল', 0, 12, 2),
+  ('কালোজিরা', 'ফরিদপুর, মাদারীপুর', 0, 1, 3),
+  ('ধনিয়া', 'ফরিদপুর, রাজবাড়ী', 0, 1, 2),
+  ('লিচু', 'দিনাজপুর, পাবনা, নাটোর', 0, 3, 4),
+  ('সুন্দরবনের ফুল', 'সাতক্ষীরা, খুলনা', 0, 4, 6),
+  ('তিল', 'ফরিদপুর, পটুয়াখালী', 0, 5, 6),
+  ('বর্ষা — ফুল কম', 'সারা দেশ', 1, 6, 9)
+ON DUPLICATE KEY UPDATE where_found = VALUES(where_found), is_dearth = VALUES(is_dearth),
+                        bloom_from = VALUES(bloom_from), bloom_to = VALUES(bloom_to);
 
 COMMIT;
 
 -- ---- যাচাই ----
 SELECT 'districts' AS টেবিল, COUNT(*) AS সারি FROM districts
 UNION ALL SELECT 'upazilas', COUNT(*) FROM upazilas
-UNION ALL SELECT 'months', COUNT(*) FROM months
-UNION ALL SELECT 'crops', COUNT(*) FROM crops
-UNION ALL SELECT 'bee_species', COUNT(*) FROM bee_species
-UNION ALL SELECT 'symptoms', COUNT(*) FROM symptoms
 UNION ALL SELECT 'diseases', COUNT(*) FROM diseases
-UNION ALL SELECT 'disease_symptoms', COUNT(*) FROM disease_symptoms
 UNION ALL SELECT 'disease_steps', COUNT(*) FROM disease_steps
-UNION ALL SELECT 'flora', COUNT(*) FROM flora
-UNION ALL SELECT 'flora_blooms', COUNT(*) FROM flora_blooms;
+UNION ALL SELECT 'disease_steps (লক্ষণ)', COUNT(*) FROM disease_steps WHERE kind = 'symptom'
+UNION ALL SELECT 'flora', COUNT(*) FROM flora;

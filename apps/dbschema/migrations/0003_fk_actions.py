@@ -2,6 +2,8 @@
 
 Django model-এ `on_delete=CASCADE` লেখা থাকলেও সেটা Python-এ হয়,
 ডাটাবেজে বসে না। এই migration সেটা ডাটাবেজেও বসিয়ে দেয়।
+
+এখন এটা sql/legacy/-এর হিমায়িত কপি পড়ে (পুরনো ৩০ টেবিলের জন্য লেখা), নতুন ১৫ টেবিলের SQL চালায় 0013_rebuild।
 """
 
 from django.db import migrations
@@ -16,5 +18,5 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        sql_file_operation('04_fk_actions.sql', '04_fk_actions_down.sql'),
+        sql_file_operation('legacy/04_fk_actions.sql', 'legacy/04_fk_actions_down.sql'),
     ]

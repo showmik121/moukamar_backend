@@ -19,7 +19,6 @@ def api_status(request):
             "api_inspections": "/api/inspections/",
             "api_harvests": "/api/harvests/",
             "api_notifications": "/api/notifications/",
-            "api_community": "/api/community/posts/",
             "api_diseases": "/api/diseases/",
             "api_flora": "/api/flora/"
         }

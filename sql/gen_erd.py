@@ -4,7 +4,8 @@
 মেলে না। এই script information_schema থেকে পড়ে, তাই যা বের হয় সেটা
 ডাটাবেজে যা আছে তাই।
 
-চালান (backend ফোল্ডার থেকে):
+চালান (backend ফোল্ডার থেকে, `python manage.py migrate`-এর পরে —
+ডাটাবেজ না থাকলে চলবে না):
     .venv\\Scripts\\python.exe sql\\gen_erd.py
 
 লেখে: sql/ERD.md — mermaid ডায়াগ্রাম, GitHub-এ ছবি হয়ে দেখায়।
@@ -30,17 +31,26 @@ from django.db import connection  # noqa: E402
 # Django-র নিজের টেবিল ডায়াগ্রামে দেখানোর দরকার নেই
 SKIP_PREFIXES = ('django_', 'auth_', 'users_groups', 'users_user_permissions')
 
+# ১৫টা টেবিল, ছয় ভাগে। এর বাইরে কোনো টেবিল পেলে "অন্যান্য" ভাগে আসে —
+# যেমন পুরনো টেবিল যা teardown migration এখনো মোছেনি।
 GROUPS = [
     ('এলাকা', ['districts', 'upazilas']),
-    ('মানুষ', ['users', 'farmer_profiles', 'cropper_profiles']),
-    ('খামার ও বাক্স', ['farms', 'farm_flora', 'hives', 'queens', 'hive_events']),
+    ('মানুষ', ['users']),
+    ('খামার ও বাক্স', ['farms', 'hives', 'queens', 'hive_events']),
     ('পরিদর্শন ও রোগ', ['inspections', 'inspection_diseases', 'diseases',
-                         'disease_symptoms', 'disease_steps', 'symptoms']),
-    ('মধু ও ফুল', ['harvests', 'flora', 'flora_blooms', 'months']),
-    ('সতর্কতা', ['spray_alerts', 'notifications', 'crops']),
-    ('কমিউনিটি', ['posts', 'tags', 'post_tags', 'post_votes', 'comments']),
-    ('তথ্যভাণ্ডার', ['bee_species']),
-    ('নিরীক্ষা', ['audit_log']),
+                         'disease_steps']),
+    ('মধু ও ফুল', ['harvests', 'flora']),
+    ('সতর্কতা', ['spray_alerts', 'notifications']),
+]
+
+# ডায়াগ্রামে এগুলোর কোনো রেখা নেই, কারণ এগুলো FOREIGN KEY নয় —
+# সাধারণ লেখা বা সংখ্যা। কেন, তা sql/00_DESIGN.md-এর অংশ ২-এ।
+NOTES = [
+    '`hives.species`, `spray_alerts.crop` আর `users.main_crop` সাধারণ লেখা।'
+    ' এদের lookup টেবিল নেই; তালিকাটা কোডে আছে (`apps/reference/constants.py`)।',
+    '`flora.bloom_from` আর `flora.bloom_to` মাসের নম্বর (১–১২)। `months` টেবিল নেই।',
+    '`hive_events.hive_id` NULL হতে পারে। বাক্স মুছলেও তার edit/delete-এর'
+    ' সারি থেকে যায়, note-এ বাক্সের কোড লেখা থাকে।',
 ]
 
 
@@ -119,6 +129,9 @@ def main():
     out.append('```')
     out.append('')
     out.append('`||--o{` মানে মা-সারি থাকতেই হবে, `|o--o{` মানে ঐচ্ছিক (NULL চলে)।')
+    out.append('')
+    for note in NOTES:
+        out.append(f'- {note}')
     out.append('')
 
     # ---- ON DELETE তালিকা ----

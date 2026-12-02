@@ -11,6 +11,8 @@
 --   • খামারি তালিকা ও ম্যাপের তথ্য (আগে Python-এ কয়েকটা query করে
 --     জোড়া লাগানো হতো)
 --   • এলাকার রোগের খবর (আগে হাতে ভরা outbreaks টেবিল থেকে)
+--   • খামারের ফুলের তালিকা (আগে farm_flora junction-এ হাতে ভরা হতো,
+--     এখন মধু সংগ্রহে যে ফুল লেখা আছে সেখান থেকে)
 --
 -- লাভ: হিসাব এক জায়গায়, তাই অ্যাপ আর SQL দুই দিক থেকেই একই উত্তর।
 --
@@ -26,13 +28,16 @@
 --
 -- LEFT JOIN দিয়ে derived table (ভেতরের GROUP BY) ব্যবহার করা হয়েছে,
 -- যাতে প্রতিটা বাক্সের জন্য আলাদা করে subquery না চলে।
+--
+-- মৌমাছির প্রজাতি এখন hives-এরই একটা লেখা (species) — আগের
+-- bee_species টেবিলের সাথে JOIN আর লাগে না।
 CREATE OR REPLACE VIEW v_hive_status AS
 SELECT h.id                                   AS hive_id,
        h.code                                 AS code,
        h.farm_id                              AS farm_id,
        f.name                                 AS farm_name,
        f.owner_id                             AS owner_id,
-       bs.name                                AS species,
+       h.species                              AS species,
        h.frames                               AS frames,
        h.filled                               AS filled,
        h.state                                AS state,
@@ -54,7 +59,6 @@ SELECT h.id                                   AS hive_id,
        hv.last_harvest                        AS last_harvest
   FROM hives h
   JOIN farms f        ON f.id = h.farm_id
-  JOIN bee_species bs ON bs.id = h.species_id
   LEFT JOIN queens q  ON q.hive_id = h.id AND q.removed_on IS NULL
   LEFT JOIN (SELECT hive_id, MAX(inspect_date) AS last_inspection
                FROM inspections
@@ -81,6 +85,10 @@ SELECT *
 -- LEFT JOIN + aggregate: বাক্স নেই এমন খামারও তালিকায় থাকে (০ নিয়ে)।
 -- মধু আর ফুলের নাম correlated subquery দিয়ে আনা হয়েছে, যাতে GROUP BY
 -- জটিল না হয় আর সারি গুণ হয়ে না যায়।
+--
+-- ফুল: খামারের ফুল আর আলাদা টেবিলে (farm_flora) লেখা থাকে না। এই
+-- খামারের বাক্স থেকে যত মধু তোলা হয়েছে, সেগুলোর ফুলের নাম (DISTINCT)
+-- — তাই তালিকাটা সবসময় আসল সংগ্রহের সাথে মেলে।
 CREATE OR REPLACE VIEW v_farm_summary AS
 SELECT f.id                                                   AS farm_id,
        f.owner_id                                             AS owner_id,
@@ -103,10 +111,11 @@ SELECT f.id                                                   AS farm_id,
           FROM harvests hh
           JOIN hives h2 ON h2.id = hh.hive_id
          WHERE h2.farm_id = f.id)                             AS total_honey_kg,
-       (SELECT GROUP_CONCAT(fl.name ORDER BY fl.name SEPARATOR ', ')
-          FROM farm_flora ff
-          JOIN flora fl ON fl.id = ff.flora_id
-         WHERE ff.farm_id = f.id)                             AS flora
+       (SELECT GROUP_CONCAT(DISTINCT fl.name ORDER BY fl.name SEPARATOR ', ')
+          FROM harvests hh
+          JOIN hives h2 ON h2.id = hh.hive_id
+          JOIN flora fl ON fl.id = hh.flora_id
+         WHERE h2.farm_id = f.id)                             AS flora
   FROM farms f
   JOIN upazilas up  ON up.id = f.upazila_id
   JOIN districts di ON di.id = up.district_id
@@ -123,16 +132,20 @@ SELECT f.id                                                   AS farm_id,
 --
 -- অবস্থান: খামারের নিজের coordinate না থাকলে জেলার coordinate
 -- (COALESCE) — এজন্যই districts টেবিলে lat/lng রাখা হয়েছে।
+--
+-- খামারের নাম, ধরন, অভিজ্ঞতা আর রেটিং এখন users-এরই কলাম (আগে
+-- farmer_profiles-এ ছিল), তাই আর বাড়তি JOIN নেই। ফুলের তালিকা আসে
+-- খামারির সব বাক্সের মধু সংগ্রহ থেকে।
 CREATE OR REPLACE VIEW v_farmer_directory AS
 SELECT us.id                                                  AS user_id,
        us.name                                                AS name,
        us.phone                                               AS phone,
        us.created_at                                          AS created_at,
-       IFNULL(NULLIF(fp.farm_name, ''),
+       IFNULL(NULLIF(us.farm_name, ''),
               CONCAT(us.name, '-এর খামার'))                   AS farm_name,
-       IFNULL(fp.farm_type, 'স্থায়ী')                         AS farm_type,
-       IFNULL(fp.experience_years, 0)                         AS experience_years,
-       IFNULL(fp.rating, 0)                                   AS rating,
+       IFNULL(NULLIF(us.farm_type, ''), 'স্থায়ী')             AS farm_type,
+       IFNULL(us.experience_years, 0)                         AS experience_years,
+       IFNULL(us.rating, 0)                                   AS rating,
        up.name                                                AS upazila,
        di.name                                                AS district,
        COALESCE((SELECT f.lat FROM farms f
@@ -154,12 +167,12 @@ SELECT us.id                                                  AS user_id,
           JOIN farms f ON f.id = h.farm_id
          WHERE f.owner_id = us.id)                            AS total_honey_kg,
        (SELECT GROUP_CONCAT(DISTINCT fl.name ORDER BY fl.name SEPARATOR ', ')
-          FROM farm_flora ff
-          JOIN flora fl ON fl.id = ff.flora_id
-          JOIN farms f  ON f.id = ff.farm_id
+          FROM harvests hh
+          JOIN hives h  ON h.id = hh.hive_id
+          JOIN farms f  ON f.id = h.farm_id
+          JOIN flora fl ON fl.id = hh.flora_id
          WHERE f.owner_id = us.id)                            AS flora
   FROM users us
-  LEFT JOIN farmer_profiles fp ON fp.user_id = us.id
   LEFT JOIN upazilas up        ON up.id = us.upazila_id
   LEFT JOIN districts di       ON di.id = up.district_id
  WHERE us.role = 'farmer'
@@ -169,11 +182,22 @@ SELECT us.id                                                  AS user_id,
 -- ---------------------------------------------------------------------
 -- ৫. v_monthly_honey — মাসভিত্তিক মধু (dashboard.html-এর চার্ট)
 -- ---------------------------------------------------------------------
+-- বাংলা মাসের নাম আগে months টেবিল থেকে JOIN করে আসত। বারোটা নাম কখনো
+-- বদলায় না, তাই টেবিল তুলে দিয়ে ELT(মাস নম্বর, ...) — ১ দিলে প্রথম
+-- নাম, ১২ দিলে শেষটা।
+--
+-- ANY_VALUE কেন: ONLY_FULL_GROUP_BY চালু থাকলে MySQL GROUP BY-এর
+-- বাইরের হিসাব মানে না — ELT(MONTH(...)) যে GROUP BY-এর MONTH(...)
+-- থেকেই আসে, সেটা ও নিজে ধরতে পারে না। নামটা মাস নম্বর থেকেই আসে,
+-- তাই প্রতিটা দলে একটাই মান; ANY_VALUE শুধু সেটা MySQL-কে জানায়।
 CREATE OR REPLACE VIEW v_monthly_honey AS
 SELECT f.owner_id                      AS owner_id,
        YEAR(hh.harvest_date)           AS yr,
        MONTH(hh.harvest_date)          AS mn,
-       mo.name_bn                      AS month_name,
+       ANY_VALUE(ELT(MONTH(hh.harvest_date),
+                     'জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন',
+                     'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'))
+                                       AS month_name,
        COUNT(*)                        AS harvest_count,
        COUNT(DISTINCT hh.hive_id)      AS hive_count,
        SUM(hh.kg)                      AS total_kg,
@@ -182,8 +206,7 @@ SELECT f.owner_id                      AS owner_id,
   FROM harvests hh
   JOIN hives h  ON h.id = hh.hive_id
   JOIN farms f  ON f.id = h.farm_id
-  JOIN months mo ON mo.month_no = MONTH(hh.harvest_date)
- GROUP BY f.owner_id, YEAR(hh.harvest_date), MONTH(hh.harvest_date), mo.name_bn;
+ GROUP BY f.owner_id, YEAR(hh.harvest_date), MONTH(hh.harvest_date);
 
 
 -- ---------------------------------------------------------------------
@@ -217,9 +240,12 @@ SELECT d.id                            AS disease_id,
 -- ---------------------------------------------------------------------
 -- ৭. v_disease_symptoms — রোগ ও তার লক্ষণ এক সারিতে
 -- ---------------------------------------------------------------------
--- disease_symptoms junction টেবিলটা M:N, তাই এক রোগে কয়েক সারি।
--- GROUP_CONCAT দিয়ে এক সারিতে এনে দিলে diseases.html-এর কাজ সহজ হয়।
+-- লক্ষণ এখন disease_steps-এর সারি (kind = 'symptom'), তাই এক রোগে
+-- কয়েক সারি। GROUP_CONCAT দিয়ে এক সারিতে এনে দিলে diseases.html-এর
+-- কাজ সহজ হয়। নামগুলো step_no-র ক্রমে সাজানো।
 -- LEFT JOIN রাখা হয়েছে যাতে লক্ষণ বসানো হয়নি এমন রোগও তালিকায় থাকে।
+-- আগের symptoms টেবিলের কোড (s1, s2 …) আর নেই, তাই symptom_codes
+-- কলামটাও বাদ গেছে।
 CREATE OR REPLACE VIEW v_disease_symptoms AS
 SELECT d.id                                                        AS disease_id,
        d.code                                                      AS disease_code,
@@ -227,15 +253,13 @@ SELECT d.id                                                        AS disease_id
        d.kind                                                      AS kind,
        d.risk                                                      AS risk,
        COUNT(s.id)                                                 AS symptom_count,
-       GROUP_CONCAT(s.code ORDER BY s.code SEPARATOR ',')          AS symptom_codes,
-       GROUP_CONCAT(s.name ORDER BY s.code SEPARATOR ' · ')        AS symptom_names,
+       GROUP_CONCAT(s.text ORDER BY s.step_no SEPARATOR ' · ')     AS symptom_names,
        (SELECT COUNT(*) FROM disease_steps st
          WHERE st.disease_id = d.id AND st.kind = 'treat')          AS treat_steps,
        (SELECT COUNT(*) FROM disease_steps st
          WHERE st.disease_id = d.id AND st.kind = 'prevent')        AS prevent_steps
   FROM diseases d
-  LEFT JOIN disease_symptoms ds ON ds.disease_id = d.id
-  LEFT JOIN symptoms s          ON s.id = ds.symptom_id
+  LEFT JOIN disease_steps s ON s.disease_id = d.id AND s.kind = 'symptom'
  GROUP BY d.id, d.code, d.name, d.kind, d.risk;
 
 

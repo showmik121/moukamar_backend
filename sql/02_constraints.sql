@@ -116,55 +116,58 @@ ALTER TABLE users
   ADD CONSTRAINT chk_user_has_contact
   CHECK (phone IS NOT NULL OR email IS NOT NULL);
 
-ALTER TABLE farmer_profiles
-  ADD CONSTRAINT chk_farmer_rating_range
+-- খামারির ঘরগুলো (রেটিং, অভিজ্ঞতা, খামারের ধরন) আগে আলাদা
+-- farmer_profiles টেবিলে ছিল, এখন users-এর কলাম — নিয়মগুলোও সাথে এলো।
+ALTER TABLE users
+  ADD CONSTRAINT chk_user_rating_range
   CHECK (rating BETWEEN 0 AND 5);
 
-ALTER TABLE farmer_profiles
-  ADD CONSTRAINT chk_farmer_experience_sane
+ALTER TABLE users
+  ADD CONSTRAINT chk_user_experience_sane
   CHECK (experience_years <= 80);
 
-ALTER TABLE farmer_profiles
-  ADD CONSTRAINT chk_farmer_type
+ALTER TABLE users
+  ADD CONSTRAINT chk_user_farm_type
   CHECK (farm_type IN ('স্থায়ী', 'ভ্রাম্যমাণ'));
 
 -- ---------------------------------------------------------------------
 -- ৭. তথ্যভাণ্ডার
 -- ---------------------------------------------------------------------
-ALTER TABLE months
-  ADD CONSTRAINT chk_month_range
-  CHECK (month_no BETWEEN 1 AND 12);
+-- ফুল কোন মাস থেকে কোন মাস ফোটে — দুটোই ১–১২। আগে আলাদা months
+-- টেবিল আর flora_blooms junction ছিল; এখন flora-র দুটো কলাম।
+-- from > to হলে বছর পেরিয়ে যায় (১২ → ২ মানে ডিসেম্বর, জানুয়ারি,
+-- ফেব্রুয়ারি) — তাই "from <= to" শর্ত ইচ্ছে করেই দেওয়া হয়নি।
+ALTER TABLE flora
+  ADD CONSTRAINT chk_flora_bloom_range
+  CHECK (bloom_from BETWEEN 1 AND 12 AND bloom_to BETWEEN 1 AND 12);
 
 ALTER TABLE diseases
   ADD CONSTRAINT chk_disease_risk
   CHECK (risk IN ('high', 'mid', 'low'));
 
+-- 'symptom' = ছোট লক্ষণের নাম (আগে আলাদা symptoms টেবিলে ছিল)।
+-- এক লক্ষণ কয়েকটা রোগে থাকলে প্রতিটা রোগে একই লেখা।
 ALTER TABLE disease_steps
   ADD CONSTRAINT chk_disease_step_kind
-  CHECK (kind IN ('sign', 'prevent', 'treat'));
+  CHECK (kind IN ('symptom', 'sign', 'prevent', 'treat'));
 
 ALTER TABLE disease_steps
   ADD CONSTRAINT chk_disease_step_no
   CHECK (step_no BETWEEN 1 AND 50);
 
 -- ---------------------------------------------------------------------
--- ৮. সতর্কতা ও কমিউনিটি
+-- ৮. সতর্কতা ও বাক্সের ইতিহাস
 -- ---------------------------------------------------------------------
 ALTER TABLE notifications
   ADD CONSTRAINT chk_notification_kind
   CHECK (kind IN ('spray', 'disease', 'inspection', 'other'));
 
-ALTER TABLE posts
-  ADD CONSTRAINT chk_post_category
-  CHECK (category IN ('flora', 'resource', 'qa', 'tips'));
-
+-- 'edit' আর 'delete' লেখে sql/08_triggers.sql-এর নিরীক্ষার trigger —
+-- আগের audit_log টেবিলের কাজ এখন hive_events-ই করে।
 ALTER TABLE hive_events
   ADD CONSTRAINT chk_hive_event_kind
-  CHECK (kind IN ('inspect', 'harvest', 'queen', 'move', 'disease', 'other'));
-
-ALTER TABLE audit_log
-  ADD CONSTRAINT chk_audit_action
-  CHECK (action IN ('INSERT', 'UPDATE', 'DELETE'));
+  CHECK (kind IN ('inspect', 'harvest', 'queen', 'move', 'disease', 'other',
+                  'edit', 'delete'));
 
 -- =====================================================================
 -- যা CHECK দিয়ে করা যায় না — পরের ধাপে TRIGGER দিয়ে হবে

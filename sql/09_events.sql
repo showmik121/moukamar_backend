@@ -92,6 +92,11 @@ END $$
 -- আগে থেকে জানা দরকার।
 --
 -- লক্ষ করুন: event-এর ভেতরে আমাদের নিজের লেখা FUNCTION ডাকা হচ্ছে।
+--
+-- মাসের বাংলা নাম আগে months টেবিল থেকে আসত; সেই টেবিল আর নেই, তাই
+-- ELT(মাস নম্বর, ...) — sql/05_views.sql-এর v_monthly_honey-র মতোই।
+-- ref_table = 'months' আর ref_id = মাস নম্বর তবু রাখা হলো: টেবিল না
+-- থাকলেও frontend এই দুটো দেখে বোঝে খবরটা কোন মাসের।
 DROP EVENT IF EXISTS ev_dearth_season_notice $$
 
 CREATE EVENT ev_dearth_season_notice
@@ -108,7 +113,9 @@ BEGIN
     SET v_next = MONTH(CURDATE() + INTERVAL 1 MONTH);
 
     IF fn_is_dearth_month(v_next) = 1 THEN
-        SELECT name_bn INTO v_name FROM months WHERE month_no = v_next;
+        SET v_name = ELT(v_next,
+                         'জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন',
+                         'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর');
 
         INSERT INTO notifications (recipient_id, kind, title, body,
                                    ref_table, ref_id, unread, created_at)

@@ -25,16 +25,14 @@ ALTER TABLE districts DROP CHECK chk_district_point_in_bd;
 ALTER TABLE users DROP CHECK chk_user_phone_format;
 ALTER TABLE users DROP CHECK chk_user_role;
 ALTER TABLE users DROP CHECK chk_user_has_contact;
-ALTER TABLE farmer_profiles DROP CHECK chk_farmer_rating_range;
-ALTER TABLE farmer_profiles DROP CHECK chk_farmer_experience_sane;
-ALTER TABLE farmer_profiles DROP CHECK chk_farmer_type;
+ALTER TABLE users DROP CHECK chk_user_rating_range;
+ALTER TABLE users DROP CHECK chk_user_experience_sane;
+ALTER TABLE users DROP CHECK chk_user_farm_type;
 
-ALTER TABLE months DROP CHECK chk_month_range;
+ALTER TABLE flora DROP CHECK chk_flora_bloom_range;
 ALTER TABLE diseases DROP CHECK chk_disease_risk;
 ALTER TABLE disease_steps DROP CHECK chk_disease_step_kind;
 ALTER TABLE disease_steps DROP CHECK chk_disease_step_no;
 
 ALTER TABLE notifications DROP CHECK chk_notification_kind;
-ALTER TABLE posts DROP CHECK chk_post_category;
 ALTER TABLE hive_events DROP CHECK chk_hive_event_kind;
-ALTER TABLE audit_log DROP CHECK chk_audit_action;

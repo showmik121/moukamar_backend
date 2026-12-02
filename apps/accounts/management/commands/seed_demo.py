@@ -18,11 +18,11 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
 
-from apps.accounts.models import CropperProfile, FarmerProfile, User
+from apps.accounts.models import User
 from apps.alerts.models import Notification, SprayAlert
 from apps.farms.models import Farm, Harvest, Hive, HiveEvent, Inspection, Queen
 from apps.locations.utils import district_point, resolve_upazila
-from apps.reference.models import BeeSpecies, Crop, Flora
+from apps.reference.models import Flora
 
 DEMO_FARMER = {'phone': '01712345678', 'name': 'রহিম উদ্দিন', 'district': 'সিরাজগঞ্জ',
                'upazila': 'উল্লাপাড়া', 'farm': 'চর ঘাটিনা খামার', 'exp': 8}
@@ -59,6 +59,9 @@ class Command(BaseCommand):
         today = timezone.localdate()
 
         if options['reset']:
+            # বাক্সের ঘটনা এখন CASCADE-এ যায় না (hive_events.hive SET_NULL, যাতে
+            # নিরীক্ষার সারি থেকে যায়) — তাই ডেমো বাক্সের ইতিহাস আগে নিজে মোছা
+            HiveEvent.objects.filter(hive__farm__owner__phone=DEMO_FARMER['phone']).delete()
             # খামার মুছলে বাক্স, রানী, পরিদর্শন, মধু — সব CASCADE-এ যায়
             removed = Farm.objects.filter(owner__phone=DEMO_FARMER['phone']).delete()[0]
             Notification.objects.filter(recipient__phone=DEMO_FARMER['phone']).delete()
@@ -71,11 +74,11 @@ class Command(BaseCommand):
             self.stdout.write('খামারি আগেই আছে — নতুন করে তৈরি করা হলো না')
         else:
             upazila = resolve_upazila(DEMO_FARMER['district'], DEMO_FARMER['upazila'])
+            # খামারির ঘর এখন users-এর নিজের কলাম (আগে farmer_profiles)
             farmer = User.objects.create_user(
                 phone=DEMO_FARMER['phone'], password=DEMO_PASSWORD,
-                name=DEMO_FARMER['name'], role='farmer', upazila=upazila)
-            FarmerProfile.objects.create(
-                user=farmer, farm_name=DEMO_FARMER['farm'], farm_type='ভ্রাম্যমাণ',
+                name=DEMO_FARMER['name'], role='farmer', upazila=upazila,
+                farm_name=DEMO_FARMER['farm'], farm_type='ভ্রাম্যমাণ',
                 experience_years=DEMO_FARMER['exp'], rating=Decimal('4.8'))
             self.stdout.write(self.style.SUCCESS(f'খামারি তৈরি: {farmer.name}'))
 
@@ -84,11 +87,11 @@ class Command(BaseCommand):
             self.stdout.write('কৃষক আগেই আছে')
         else:
             upazila = resolve_upazila(DEMO_CROPPER['district'], DEMO_CROPPER['upazila'])
+            # প্রধান ফসল এখন সরাসরি নাম (আগে cropper_profiles → crops)
             cropper = User.objects.create_user(
                 phone=DEMO_CROPPER['phone'], password=DEMO_PASSWORD,
-                name=DEMO_CROPPER['name'], role='cropper', upazila=upazila)
-            CropperProfile.objects.create(
-                user=cropper, main_crop=Crop.objects.get_or_create(name=DEMO_CROPPER['crop'])[0])
+                name=DEMO_CROPPER['name'], role='cropper', upazila=upazila,
+                main_crop=DEMO_CROPPER['crop'])
             self.stdout.write(self.style.SUCCESS(f'কৃষক তৈরি: {cropper.name}'))
 
         # ---- অ্যাডমিন ----
@@ -109,9 +112,7 @@ class Command(BaseCommand):
                 upazila=resolve_upazila(DEMO_FARMER['district'], DEMO_FARMER['upazila']),
                 farm_type='ভ্রাম্যমাণ', status='সক্রিয়',
                 established_on=today - timedelta(days=400), lat=lat, lng=lng)
-            mustard = Flora.objects.filter(name='সরিষা').first()
-            if mustard:
-                farm.flora.add(mustard)
+            # খামারের ফুল আলাদা করে লেখা হয় না — নিচের সরিষার মধু সংগ্রহ থেকেই আসে
             self.stdout.write(self.style.SUCCESS(f'খামার তৈরি: {farm.name}'))
 
         # ---- বাক্স, রানী, পরিদর্শন, মধু ----
@@ -119,9 +120,8 @@ class Command(BaseCommand):
         for code, species_name, frames, filled, state, last_days in SAMPLE_HIVES:
             if Hive.objects.filter(code=code).exists():
                 continue
-            species, _ = BeeSpecies.objects.get_or_create(name=species_name)
             hive = Hive.objects.create(
-                code=code, farm=farm, species=species, frames=frames,
+                code=code, farm=farm, species=species_name, frames=frames,
                 filled=filled, state=state, installed_on=today - timedelta(days=300))
 
             # রানীহীন বাক্সে চলতি রানী থাকবে না — তাই API-তে queen='নেই' আসবে

@@ -5,8 +5,9 @@
         MySQL তখনো চালু না হলে ২ সেকেন্ড পরপর ৬০ বার চেষ্টা করে।
 
     python deploy/bootstrap.py seed-reference
-        months টেবিল খালি থাকলে sql/10_seed.sql চালায় (জেলা, উপজেলা, রোগ, ফুল)।
+        diseases টেবিল খালি থাকলে sql/10_seed.sql চালায় (জেলা, উপজেলা, রোগ, ফুল)।
         আগেই ভরা থাকলে কিছু করে না, তাই প্রতিবার চালানো নিরাপদ।
+        (আগে months টেবিল দেখা হতো; ১৫ টেবিলের নকশায় সেটা আর নেই।)
 
 লোকাল কম্পিউটারে এর দরকার নেই, সেখানে README-র ধাপগুলোই চলে।
 """
@@ -60,7 +61,7 @@ def seed_reference():
     from apps.dbschema.sqlfiles import split_statements
 
     with connection.cursor() as cur:
-        cur.execute('SELECT COUNT(*) FROM months')
+        cur.execute('SELECT COUNT(*) FROM diseases')
         if cur.fetchone()[0]:
             print('reference ডাটা আগেই আছে, seed বাদ।', flush=True)
             return

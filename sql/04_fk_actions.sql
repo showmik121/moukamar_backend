@@ -74,39 +74,20 @@ DELIMITER ;
 -- বাক্স মুছলে রানী-পরিদর্শন-মধু — সব একসাথে।
 CALL sp_set_fk_action('upazilas', 'district_id', 'districts', 'id', 'CASCADE');
 
-CALL sp_set_fk_action('farmer_profiles', 'user_id', 'users', 'id', 'CASCADE');
-CALL sp_set_fk_action('cropper_profiles', 'user_id', 'users', 'id', 'CASCADE');
 CALL sp_set_fk_action('farms', 'owner_id', 'users', 'id', 'CASCADE');
-
-CALL sp_set_fk_action('farm_flora', 'farm_id', 'farms', 'id', 'CASCADE');
-CALL sp_set_fk_action('farm_flora', 'flora_id', 'flora', 'id', 'CASCADE');
 
 CALL sp_set_fk_action('hives', 'farm_id', 'farms', 'id', 'CASCADE');
 CALL sp_set_fk_action('queens', 'hive_id', 'hives', 'id', 'CASCADE');
-CALL sp_set_fk_action('hive_events', 'hive_id', 'hives', 'id', 'CASCADE');
 CALL sp_set_fk_action('inspections', 'hive_id', 'hives', 'id', 'CASCADE');
 CALL sp_set_fk_action('harvests', 'hive_id', 'hives', 'id', 'CASCADE');
 
 CALL sp_set_fk_action('inspection_diseases', 'inspection_id', 'inspections', 'id', 'CASCADE');
 CALL sp_set_fk_action('inspection_diseases', 'disease_id', 'diseases', 'id', 'CASCADE');
 
-CALL sp_set_fk_action('disease_symptoms', 'disease_id', 'diseases', 'id', 'CASCADE');
-CALL sp_set_fk_action('disease_symptoms', 'symptom_id', 'symptoms', 'id', 'CASCADE');
 CALL sp_set_fk_action('disease_steps', 'disease_id', 'diseases', 'id', 'CASCADE');
-
-CALL sp_set_fk_action('flora_blooms', 'flora_id', 'flora', 'id', 'CASCADE');
-CALL sp_set_fk_action('flora_blooms', 'month_id', 'months', 'month_no', 'CASCADE');
 
 CALL sp_set_fk_action('notifications', 'recipient_id', 'users', 'id', 'CASCADE');
 CALL sp_set_fk_action('spray_alerts', 'cropper_id', 'users', 'id', 'CASCADE');
-
-CALL sp_set_fk_action('posts', 'author_id', 'users', 'id', 'CASCADE');
-CALL sp_set_fk_action('post_tags', 'post_id', 'posts', 'id', 'CASCADE');
-CALL sp_set_fk_action('post_tags', 'tag_id', 'tags', 'id', 'CASCADE');
-CALL sp_set_fk_action('post_votes', 'post_id', 'posts', 'id', 'CASCADE');
-CALL sp_set_fk_action('post_votes', 'user_id', 'users', 'id', 'CASCADE');
-CALL sp_set_fk_action('comments', 'post_id', 'posts', 'id', 'CASCADE');
-CALL sp_set_fk_action('comments', 'author_id', 'users', 'id', 'CASCADE');
 
 -- ---------------------------------------------------------------------
 -- খ. SET NULL — হিসাবটা থাকবে, শুধু "কে করেছিল" ভুলে যাবে
@@ -114,22 +95,26 @@ CALL sp_set_fk_action('comments', 'author_id', 'users', 'id', 'CASCADE');
 -- পরিদর্শক বা সংগ্রহকারী অ্যাকাউন্ট মুছে ফেললেও পরিদর্শন আর মধুর
 -- হিসাব হারানো চলবে না — খামারের ইতিহাস ভেঙে যাবে।
 CALL sp_set_fk_action('users', 'upazila_id', 'upazilas', 'id', 'SET NULL');
-CALL sp_set_fk_action('cropper_profiles', 'main_crop_id', 'crops', 'id', 'SET NULL');
 CALL sp_set_fk_action('inspections', 'inspector_id', 'users', 'id', 'SET NULL');
 CALL sp_set_fk_action('harvests', 'harvester_id', 'users', 'id', 'SET NULL');
 CALL sp_set_fk_action('harvests', 'flora_id', 'flora', 'id', 'SET NULL');
 CALL sp_set_fk_action('hive_events', 'actor_id', 'users', 'id', 'SET NULL');
-CALL sp_set_fk_action('audit_log', 'actor_id', 'users', 'id', 'SET NULL');
+
+-- বাক্সের ইতিহাস বাক্সের সাথে মুছে যায় না — এটা ইচ্ছাকৃত।
+-- hive_events এখন নিরীক্ষার হিসাবও রাখে (আগে audit_log-এ ছিল): বাক্স
+-- মুছলে trigger একটা 'delete' সারি লেখে। CASCADE হলে বাক্স যাওয়ার
+-- সাথে সাথে "বাক্সটা মোছা হয়েছিল" কথাটাও মুছে যেত — যে সারির জন্য
+-- নিরীক্ষা, সেটাই হারাত। SET NULL-এ সারিগুলো থেকে যায়, শুধু hive_id
+-- ফাঁকা হয়; বাক্সের কোড note-এ লেখা থাকে।
+CALL sp_set_fk_action('hive_events', 'hive_id', 'hives', 'id', 'SET NULL');
 
 -- ---------------------------------------------------------------------
 -- গ. RESTRICT — ব্যবহার হওয়া তথ্য মোছাই যাবে না
 -- ---------------------------------------------------------------------
--- যে উপজেলায় খামার আছে সেটা, বা যে প্রজাতির বাক্স আছে সেটা মুছতে
--- দেওয়া বিপজ্জনক — তাতে অনেক সারি অনাথ হয়ে যাবে।
+-- যে উপজেলায় খামার আছে বা স্প্রে নোটিশ আছে, সেটা মুছতে দেওয়া
+-- বিপজ্জনক — তাতে অনেক সারি অনাথ হয়ে যাবে।
 CALL sp_set_fk_action('farms', 'upazila_id', 'upazilas', 'id', 'RESTRICT');
-CALL sp_set_fk_action('hives', 'species_id', 'bee_species', 'id', 'RESTRICT');
 CALL sp_set_fk_action('spray_alerts', 'upazila_id', 'upazilas', 'id', 'RESTRICT');
-CALL sp_set_fk_action('spray_alerts', 'crop_id', 'crops', 'id', 'RESTRICT');
 
 -- ---- যাচাই ----
 SELECT rc.DELETE_RULE                                        AS `ON DELETE`,

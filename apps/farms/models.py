@@ -4,8 +4,10 @@ from django.db import models
 class Farm(models.Model):
     """farms (আগের নাম apiaries) — একজন খামারির এক বা একাধিক খামার।
 
-    `flora` আগে একটাই string ছিল, অথচ API একাধিক ফুলের তালিকা পাঠাত —
-    তাই farm_flora junction দিয়ে M:N করা হলো।
+    খামারের "প্রধান ফুল" আগে farm_flora junction-এ হাতে লেখা থাকত। এখন
+    আলাদা টেবিল নেই — খামারের বাক্সগুলোর মধু সংগ্রহে (harvests.flora_id)
+    যে ফুলগুলো আছে, সেগুলোই খামারের ফুল। তাই হাতে লেখা তালিকা আর আসল
+    সংগ্রহের হিসাব কখনো আলাদা হয় না।
     """
 
     STATUS = [('সক্রিয়', 'সক্রিয়'), ('বিশ্রামে', 'বিশ্রামে'), ('বন্ধ', 'বন্ধ')]
@@ -21,8 +23,6 @@ class Farm(models.Model):
     established_on = models.DateField(null=True, blank=True, verbose_name='শুরুর তারিখ')
     lat = models.DecimalField(max_digits=10, decimal_places=7, null=True, blank=True, verbose_name='অক্ষাংশ')
     lng = models.DecimalField(max_digits=10, decimal_places=7, null=True, blank=True, verbose_name='দ্রাঘিমাংশ')
-    flora = models.ManyToManyField('reference.Flora', db_table='farm_flora', blank=True,
-                                   related_name='farms', verbose_name='প্রধান ফুল')
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -46,6 +46,10 @@ class Hive(models.Model):
     queens টেবিলে নেওয়া হয়েছে, যাতে রানী বদলের ইতিহাস থাকে।
     last_inspection_days কলামটাও বাদ — ওটা হিসেব করা মান, তাই
     v_hive_status ভিউতে DATEDIFF দিয়ে বের করা হবে।
+
+    `species` এখন সরাসরি প্রজাতির নাম (যেমন 'Apis mellifera') — চারটা
+    প্রায় না-বদলানো নামের জন্য আলাদা bee_species টেবিল রাখা হয়নি।
+    প্রজাতির পরিচিতি (বৈজ্ঞানিক নাম, বিবরণ) apps/reference/constants.py-এ।
     """
 
     STATE_CHOICES = [('সবল', 'সবল'), ('দুর্বল', 'দুর্বল'), ('রানীহীন', 'রানীহীন')]
@@ -53,8 +57,7 @@ class Hive(models.Model):
     code = models.CharField(max_length=20, unique=True, verbose_name='কোড')
     farm = models.ForeignKey(Farm, on_delete=models.CASCADE,
                              related_name='hives', verbose_name='খামার')
-    species = models.ForeignKey('reference.BeeSpecies', on_delete=models.PROTECT,
-                                related_name='hives', verbose_name='প্রজাতি')
+    species = models.CharField(max_length=60, verbose_name='প্রজাতি')
     frames = models.PositiveSmallIntegerField(default=10, verbose_name='ফ্রেম সংখ্যা')
     filled = models.PositiveSmallIntegerField(default=0, verbose_name='ভরা ফ্রেম')
     state = models.CharField(max_length=15, choices=STATE_CHOICES, default='সবল', verbose_name='অবস্থা')
@@ -105,14 +108,26 @@ class Queen(models.Model):
 
 
 class HiveEvent(models.Model):
-    """hive_events — বাক্সের ঘটনার তালিকা (hive.html-এর ইতিহাস অংশ)।"""
+    """hive_events — বাক্সের ঘটনার তালিকা (hive.html-এর ইতিহাস অংশ)।
+
+    নিরীক্ষার হিসাবও এখন এখানেই (আগে আলাদা audit_log টেবিল ছিল)।
+    `sql/08_triggers.sql`-এর trigger গুলো hives ও harvests-এর UPDATE/DELETE
+    ধরে kind='edit' / 'delete' সারি লেখে — Python থেকে এগুলো লেখা হয় না।
+    এই দুই ধরন অ্যাপের ইতিহাসে দেখানো হয় না, শুধু Django admin-এ।
+
+    বাক্স মুছে গেলেও তার 'delete' সারিটা থাকতে হবে, তাই hive এখন
+    NULL হতে পারে (SET_NULL) — আগে CASCADE-এ ইতিহাসও মুছে যেত।
+    """
 
     KIND = [
         ('inspect', 'পরিদর্শন'), ('harvest', 'মধু সংগ্রহ'), ('queen', 'রানী'),
         ('move', 'স্থান বদল'), ('disease', 'রোগ'), ('other', 'অন্যান্য'),
+        ('edit', 'বদল'), ('delete', 'মোছা'),
     ]
+    # নিরীক্ষার ধরন — trigger লেখে, অ্যাপের ইতিহাসে দেখানো হয় না
+    AUDIT_KINDS = ('edit', 'delete')
 
-    hive = models.ForeignKey(Hive, on_delete=models.CASCADE,
+    hive = models.ForeignKey(Hive, on_delete=models.SET_NULL, null=True, blank=True,
                              related_name='events', verbose_name='বাক্স')
     actor = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True,
                               related_name='hive_events', verbose_name='কে করল')
@@ -129,7 +144,8 @@ class HiveEvent(models.Model):
         verbose_name_plural = 'বাক্সের ঘটনা'
 
     def __str__(self):
-        return f'{self.hive.code} — {self.note[:30]}'
+        code = self.hive.code if self.hive_id else '—'
+        return f'{code} — {self.note[:30]}'
 
 
 class Inspection(models.Model):

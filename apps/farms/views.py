@@ -4,11 +4,13 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.permissions import FarmerWritesOnly
 from apps.common import call_proc, dict_row, dict_rows, num, split_list
 
 from .models import Farm, Harvest, Hive, HiveEvent, Inspection, Queen
 from .serializers import (FarmSerializer, HarvestSerializer, HiveEventSerializer,
-                          HiveSerializer, InspectionSerializer, QueenSerializer)
+                          HiveSerializer, InspectionSerializer, QueenSerializer,
+                          harvest_flora_by_farm)
 
 
 def owned_hive(request, code):
@@ -31,17 +33,31 @@ def check_owns(request, hive):
 
 
 class FarmListCreate(generics.ListCreateAPIView):
+    # লেখার কাজ শুধু খামারি (apps/accounts/permissions.py)
+    permission_classes = [FarmerWritesOnly]
+
     serializer_class = FarmSerializer
 
     def get_queryset(self):
         return (Farm.objects.filter(owner=self.request.user)
-                .select_related('upazila__district').prefetch_related('flora', 'hives'))
+                .select_related('upazila__district').prefetch_related('hives'))
+
+    def list(self, request, *args, **kwargs):
+        # খামারের ফুল মধু সংগ্রহ থেকে আসে — সব খামারের জন্য একটাই query,
+        # নাহলে প্রতিটা খামারে আলাদা query যেত (N+1)
+        farms = list(self.filter_queryset(self.get_queryset()))
+        context = self.get_serializer_context()
+        context['flora_by_farm'] = harvest_flora_by_farm([f.pk for f in farms])
+        return Response(self.get_serializer(farms, many=True, context=context).data)
 
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
 
 
 class FarmDetail(generics.RetrieveUpdateDestroyAPIView):
+    # লেখার কাজ শুধু খামারি (apps/accounts/permissions.py)
+    permission_classes = [FarmerWritesOnly]
+
     serializer_class = FarmSerializer
 
     def get_queryset(self):
@@ -49,11 +65,14 @@ class FarmDetail(generics.RetrieveUpdateDestroyAPIView):
 
 
 class HiveListCreate(generics.ListCreateAPIView):
+    # লেখার কাজ শুধু খামারি (apps/accounts/permissions.py)
+    permission_classes = [FarmerWritesOnly]
+
     serializer_class = HiveSerializer
 
     def get_queryset(self):
         qs = (Hive.objects.filter(farm__owner=self.request.user)
-              .select_related('farm', 'species')
+              .select_related('farm')
               .prefetch_related('queens', 'inspections'))
         farm_id = self.request.query_params.get('farm')
         if farm_id:
@@ -80,22 +99,33 @@ class NextHiveCodeView(APIView):
 
 
 class HiveDetail(generics.RetrieveUpdateDestroyAPIView):
+    # লেখার কাজ শুধু খামারি (apps/accounts/permissions.py)
+    permission_classes = [FarmerWritesOnly]
+
     serializer_class = HiveSerializer
     lookup_field = 'code'
 
     def get_queryset(self):
         return (Hive.objects.filter(farm__owner=self.request.user)
-                .select_related('farm', 'species').prefetch_related('queens', 'inspections'))
+                .select_related('farm').prefetch_related('queens', 'inspections'))
 
 
 class HiveEventList(generics.ListCreateAPIView):
-    """GET/POST /api/hives/<code>/events/ — বাক্সের ইতিহাস।"""
+    """GET/POST /api/hives/<code>/events/ — বাক্সের ইতিহাস।
+
+    hive_events-এ নিরীক্ষার সারিও থাকে (kind='edit' / 'delete', trigger
+    লেখে) — সেগুলো অ্যাপের ইতিহাসে দেখানো হয় না, শুধু Django admin-এ।
+    """
+
+    # লেখার কাজ শুধু খামারি (apps/accounts/permissions.py)
+    permission_classes = [FarmerWritesOnly]
 
     serializer_class = HiveEventSerializer
 
     def get_queryset(self):
         return (HiveEvent.objects.filter(hive__code=self.kwargs['code'],
                                          hive__farm__owner=self.request.user)
+                .exclude(kind__in=HiveEvent.AUDIT_KINDS)
                 .select_related('actor'))
 
     def perform_create(self, serializer):
@@ -111,6 +141,9 @@ class QueenListCreate(generics.ListCreateAPIView):
     রানীহীন বাক্সের অবস্থা বদল। আগে এটা Python-এ ছিল; এখন procedure-এ,
     তাই অ্যাপ ছাড়া সরাসরি SQL দিয়ে করলেও একই নিয়ম মানা হয়।
     """
+
+    # লেখার কাজ শুধু খামারি (apps/accounts/permissions.py)
+    permission_classes = [FarmerWritesOnly]
 
     serializer_class = QueenSerializer
 
@@ -132,6 +165,9 @@ class QueenListCreate(generics.ListCreateAPIView):
 
 
 class InspectionListCreate(generics.ListCreateAPIView):
+    # লেখার কাজ শুধু খামারি (apps/accounts/permissions.py)
+    permission_classes = [FarmerWritesOnly]
+
     serializer_class = InspectionSerializer
 
     def get_queryset(self):
@@ -173,6 +209,9 @@ class InspectionListCreate(generics.ListCreateAPIView):
 
 
 class HarvestListCreate(generics.ListCreateAPIView):
+    # লেখার কাজ শুধু খামারি (apps/accounts/permissions.py)
+    permission_classes = [FarmerWritesOnly]
+
     serializer_class = HarvestSerializer
 
     def get_queryset(self):
@@ -250,7 +289,7 @@ class FarmHiveSummary(APIView):
     """GET /api/farms/summary/ — খামার অনুযায়ী বাক্সের সারাংশ (hives.html)।
 
     `v_farm_summary` ভিউ থেকে — বাক্স গোনা, সবল/দুর্বল/রানীহীন ভাগ,
-    মোট মধু আর ফুলের তালিকা সব একসাথে।
+    মোট মধু আর ফুলের তালিকা (মধু সংগ্রহ থেকে) সব একসাথে।
     """
 
     def get(self, request):
@@ -325,7 +364,7 @@ class HiveStatusView(APIView):
 class MonthlyHoneyView(APIView):
     """GET /api/reports/monthly-honey/ — মাসভিত্তিক মধু (dashboard.html-এর চার্ট)।
 
-    `v_monthly_honey` ভিউ থেকে — বাংলা মাসের নাম months টেবিল থেকেই আসে।
+    `v_monthly_honey` ভিউ থেকে — বাংলা মাসের নাম ভিউ নিজেই দেয়।
     """
 
     def get(self, request):
@@ -356,6 +395,9 @@ class MoveHiveView(APIView):
     অন্য খামারির খামার নয় কিনা) procedure-এর ভেতরে।
     """
 
+    # লেখার কাজ শুধু খামারি (apps/accounts/permissions.py)
+    permission_classes = [FarmerWritesOnly]
+
     def post(self, request, code):
         hive = owned_hive(request, code)
         target = request.data.get('farm') or request.data.get('target_farm')
@@ -381,6 +423,9 @@ class RemindOverdueView(APIView):
     `sp_notify_overdue_inspections` procedure CURSOR দিয়ে
     `v_overdue_hives` ভিউয়ের প্রতিটা সারি ধরে একটা করে notification লেখে।
     """
+
+    # লেখার কাজ শুধু খামারি (apps/accounts/permissions.py)
+    permission_classes = [FarmerWritesOnly]
 
     def post(self, request):
         out = call_proc('CALL sp_notify_overdue_inspections(%s, @sent)',

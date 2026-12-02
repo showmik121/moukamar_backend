@@ -6,13 +6,17 @@ MySQL 8.0 + Django 4.2 + DRF।
 |---|---|
 | ডাটাবেজের ডিজাইন, কোন নিয়ম কোথায় ভাঙছিল, কী কী ফাইল আছে | **[sql/00_DESIGN.md](sql/00_DESIGN.md)** |
 | ER ডায়াগ্রাম, প্রতিটা টেবিলের কলাম, ON DELETE তালিকা | **[sql/ERD.md](sql/ERD.md)** |
-| পুরো schema এক ফাইলে (জমা দেওয়ার জন্য) | **[sql/schema_dump.sql](sql/schema_dump.sql)** |
+| পুরো schema এক ফাইলে (জমা দেওয়ার জন্য) | **[sql/schema_dump.sql](sql/schema_dump.sql)** (migrate-এর পর `.\db.ps1 -Dump` দিয়ে নতুন করে বানান) |
+| কেন ৩০ টেবিল থেকে ১৫ টেবিল | **[sql/00_DESIGN.md](sql/00_DESIGN.md)**-এর অংশ ২ |
 | presentation ও viva-তে কী চালাবেন | নিচের [SQL চালানো](#sql-চালানো--dbps1) অংশ |
 
-**ডাটাবেজে এখন যা আছে:** ৩০টা টেবিল (+ Django-র ৯টা), ৪৭টা FOREIGN KEY,
-১১২টা index, ২৮টা CHECK constraint, ৮টা VIEW, ৮টা FUNCTION, ৭টা
-PROCEDURE, ১২টা TRIGGER, ৩টা EVENT আর ৩টা ROLE। সবই
-`python manage.py migrate` একটা কমান্ডে তৈরি হয়।
+**ডাটাবেজে এখন যা আছে:** ১৫টা টেবিল (+ Django-র ৯টা), আমাদের টেবিলে
+১৯টা FOREIGN KEY, ৮টা VIEW, ৮টা FUNCTION, ৭টা PROCEDURE, ১০টা TRIGGER,
+৩টা EVENT, ৩টা ROLE আর ৩টা ডাটাবেজ ব্যবহারকারী। সাথে CHECK constraint
+আর index। সবই `python manage.py migrate` একটা কমান্ডে তৈরি হয়।
+
+আগে টেবিল ছিল ৩০টা। ছোট lookup আর 1:1 টেবিলগুলো অন্য টেবিলের কলামে
+বা কোডের তালিকায় গেছে, আর কমিউনিটি (ফোরাম) ফিচার বাদ গেছে।
 
 ## ইনস্টল করুন
 
@@ -55,18 +59,18 @@ python manage.py runserver 8000
 .venv\Scripts\python.exe verify_api.py
 ```
 
-১১৭টা যাচাই চালায় — endpoint, অনুমতি (লগ ইন ছাড়া খামারির তথ্য বন্ধ,
+অনেকগুলো যাচাই চালায় — endpoint, অনুমতি (লগ ইন ছাড়া খামারির তথ্য বন্ধ,
 অন্যের খামার/বাক্সে লেখা আটকানো, শুধু অ্যাডমিন ব্যবহারকারী তালিকা,
-শুধু কৃষক স্প্রে নোটিশ, CSRF), junction টেবিল থেকে ডাটা আসা,
+শুধু কৃষক স্প্রে নোটিশ, CSRF), রোগের লক্ষণ আর ফুলের মাস ঠিক আসা,
 নিবন্ধনে খামার তৈরি, পাসওয়ার্ড বদল, CHECK constraint গুলো আসলেই ভুল
 ডাটা আটকায় কিনা, ভিউয়ের হিসাব ORM-এর হিসাবের সাথে মেলে কিনা,
 procedure গুলো ভুল ডাটায় বাংলা বার্তা দিয়ে আটকায় কিনা, আর trigger
 গুলো আপনা থেকে ঠিক কাজ করে কিনা (স্প্রে নোটিশ থেকে **ঠিক একটা**
-সতর্কতা, audit_log-এ কে বদলাল)। নিজের তৈরি সব সারি নিজেই মুছে দেয়,
+সতর্কতা, `hive_events`-এ কে বদলাল)। নিজের তৈরি সব সারি নিজেই মুছে দেয়,
 তাই বারবার চালানো যায়।
 
-> **সাবধান:** শেষে পরিষ্কার করার সময় এটা পুরো `audit_log` আর সব
-> পরিদর্শন/রোগের সতর্কতা মুছে দেয়। তাই আসল ডাটা থাকা ডাটাবেজে নয়,
+> **সাবধান:** শেষে পরিষ্কার করার সময় এটা `hive_events`-এর বদল-মোছার
+> (edit/delete) সারি আর সব পরিদর্শন/রোগের সতর্কতা মুছে দেয়। তাই আসল ডাটা থাকা ডাটাবেজে নয়,
 > শুধু seed করা (ধাপ ৪–৭) একটা ডাটাবেজে চালান। আলাদা ডাটাবেজে চালাতে:
 > `$env:DB_NAME="moukhamar_verify"; .venv\Scripts\python.exe verify_api.py`
 
@@ -106,12 +110,12 @@ frontend-এর লগ ইন পাতার "demo তথ্য বসান" �
 | ফাইল | কী দেখায় |
 |---|---|
 | `00_inspect.sql` | ডাটাবেজে কী আছে — টেবিল, ভিউ, procedure, trigger, FK, CHECK, index |
-| `01_constraints.sql` | CHECK, FOREIGN KEY ও UNIQUE আসলেই ভুল ডাটা আটকায় (১৭টা ভুল চেষ্টা, শেষে ROLLBACK) |
+| `01_constraints.sql` | CHECK, FOREIGN KEY ও UNIQUE আসলেই ভুল ডাটা আটকায় (অনেকগুলো ভুল চেষ্টা, শেষে ROLLBACK) |
 | `02_indexes.sql` | EXPLAIN — FULLTEXT বনাম LIKE, covering index, আর ৫০,০০০ সারিতে index-এর আগে-পরে |
 | `03_views.sql` | ৮টা ভিউ, ভিউয়ের উপর ভিউ, ভিউ-টেবিল JOIN, আর ভিউ যে ডাটা জমায় না তার হাতে-কলমে প্রমাণ |
 | `04_routines.sql` | FUNCTION SELECT/WHERE/ORDER BY-তে, OUT প্যারামিটার, CURSOR, SAVEPOINT, আর ৮টা SIGNAL বার্তা |
-| `05_triggers.sql` | স্প্রে নোটিশ থেকে আপনা থেকে সতর্কতা, upvote গণনা, audit_log-এ আগের-নতুন মান, আর CHECK যা পারে না |
-| `06_events_users.sql` | EVENT-এর ভেতরের query হাতে চালিয়ে দেখা, ROLE ও GRANT, আর অ্যাপ কেন `audit_log` বদলাতে পারে না |
+| `05_triggers.sql` | স্প্রে নোটিশ থেকে আপনা থেকে সতর্কতা, `hive_events`-এ বদল-মোছার হিসাব, আর CHECK যা পারে না |
+| `06_events_users.sql` | EVENT-এর ভেতরের query হাতে চালিয়ে দেখা, ROLE ও GRANT |
 
 `01_constraints.sql`, `04_routines.sql` আর `05_triggers.sql` চালাতে
 `-Force` লাগে, কারণ ওদের কিছু statement ইচ্ছে করে ভুল — ডাটাবেজ,
@@ -169,27 +173,27 @@ backend অন্য ঠিকানায় চললে Electron-কে `MK_B
 | GET/POST | `/inspections/?hive=<code>` | পরিদর্শন · procedure |
 | GET/POST | `/harvests/?hive=<code>` | মধু সংগ্রহ · procedure |
 
-### সতর্কতা ও কমিউনিটি
+### সতর্কতা
 | Method | URL | কাজ |
 |--------|-----|-----|
 | GET | `/notifications/` | নিজের সতর্কতা |
 | POST | `/notifications/read-all/` | সব পড়া চিহ্ন |
 | POST | `/notifications/<id>/read/` | একটা সতর্কতা পড়া চিহ্ন |
 | GET/POST | `/spray-alerts/` | কৃষকের স্প্রে নোটিশ → এলাকার খামারিদের সতর্কতা (POST শুধু কৃষক) |
-| GET/POST | `/community/posts/?category=&tag=` | পোস্ট |
-| POST/DELETE | `/community/posts/<id>/upvote/` | upvote দেওয়া / তুলে নেওয়া (একজন একবার) |
-| POST | `/community/posts/<id>/comments/` | মন্তব্য |
+
+কমিউনিটি (পোস্ট, মন্তব্য, upvote) ফিচার বাদ দেওয়া হয়েছে, তাই
+`/community/...` endpoint আর নেই।
 
 ### তথ্যভাণ্ডার (খামারির তালিকা ছাড়া সব খোলা)
 | Method | URL | কাজ |
 |--------|-----|-----|
 | GET | `/diseases/` | রোগ — লক্ষণ, ধাপে ধাপে চিকিৎসা ও প্রতিরোধ সহ |
 | GET | `/disease-symptoms/` | রোগ ↔ লক্ষণ এক সারিতে · ভিউ |
-| GET | `/symptoms/` | লক্ষণের তালিকা `{কোড: নাম}` |
-| GET | `/flora/` | ফুল ও কোন মাসে ফোটে |
-| GET | `/months/` · `/crops/` · `/bee-species/` | lookup তালিকা |
+| GET | `/symptoms/` | লক্ষণের তালিকা (`disease_steps`-এর symptom সারি থেকে) |
+| GET | `/flora/` | ফুল ও কোন মাস থেকে কোন মাস পর্যন্ত ফোটে |
+| GET | `/months/` · `/crops/` · `/bee-species/` | তালিকা — টেবিল নয়, কোডের constant (`apps/reference/constants.py`) থেকে |
 | GET | `/outbreaks/` | গত ৩০ দিনে এলাকার রোগ (পরিদর্শন থেকে গোনা) · ভিউ |
-| GET | `/farmers/?district=&upazila=&flora=` | খামারি তালিকা · ভিউ · লগ ইন লাগে (ফোন নম্বর থাকে) |
+| GET | `/farmers/?district=&upazila=&flora=` | খামারি তালিকা (ফুল আসে মধু সংগ্রহ থেকে) · ভিউ · লগ ইন লাগে (ফোন নম্বর থাকে) |
 | GET | `/map-farmers/` | ম্যাপের জন্য একই তথ্য · ভিউ · লগ ইন লাগে |
 
 **· ভিউ** চিহ্নিত endpoint গুলো ORM ব্যবহার করে না — সরাসরি
@@ -209,15 +213,19 @@ procedure ডাকে। যেসব কাজে কয়েকটা টে
 | কাজ | কোন trigger |
 |---|---|
 | স্প্রে নোটিশ → ওই উপজেলার সব খামারিকে সতর্কতা | `trg_spray_alert_fanout` |
-| `posts.upvote_count`-এর গণনা | `trg_post_vote_after_insert/delete` |
 | বেশি ঝুঁকির রোগ পেলে মালিককে সতর্কতা | `trg_inspection_disease_notify` |
 | রানীহীন বাক্সে রানী বসলে অবস্থা বদল | `trg_queen_after_insert` |
-| বাক্স ও মধুর প্রতিটা বদল-মোছা `audit_log`-এ | ৪টা audit trigger |
+| বাক্স ও মধুর প্রতিটা বদল-মোছা `hive_events`-এ (kind = `edit` / `delete`) | ৪টা audit trigger |
 
-`audit_log`-এ "কে বদলাল" বসানোর জন্য `apps/trust/middleware.py` প্রতিটা
-request-এ `SET @app_user_id = <id>` চালায়, আর trigger সেটা পড়ে। কেউ
-অ্যাপ বাইপাস করে সরাসরি SQL দিলে variable ফাঁকা থাকে — তখন actor NULL,
-অর্থাৎ "অ্যাপের বাইরে থেকে বদলানো হয়েছে"।
+মোট ১০টা trigger। বাকি ৩টা ভুল ডাটা আটকায় (ভবিষ্যতের তারিখ, বাক্সের
+চেয়ে বেশি ভরা ফ্রেম, এক বাক্সে দুই রানী)।
+
+`hive_events.actor_id`-এ "কে বদলাল" বসানোর জন্য `apps/trust/middleware.py`
+প্রতিটা request-এ `SET @app_user_id = <id>` চালায়, আর trigger সেটা পড়ে।
+কেউ অ্যাপ বাইপাস করে সরাসরি SQL দিলে variable ফাঁকা থাকে — তখন actor
+NULL, অর্থাৎ "অ্যাপের বাইরে থেকে বদলানো হয়েছে"। বাক্স মুছে গেলেও তার
+হিসাব থাকে: `hive_events.hive_id` তখন NULL হয়, আর note-এ বাক্সের কোড
+লেখা থাকে।
 
 ## ফোল্ডার
 
@@ -225,14 +233,14 @@ request-এ `SET @app_user_id = <id>` চালায়, আর trigger সে�
 moukamar_backend/
 ├── apps/
 │   ├── locations/   # districts, upazilas
-│   ├── accounts/    # users + farmer_profiles + cropper_profiles
-│   ├── reference/   # months, crops, bee_species, flora, symptoms, diseases
-│   ├── farms/       # farms, hives, queens, inspections, harvests
+│   ├── accounts/    # users (খামারি ও কৃষকের ঘরও এখানে)
+│   ├── reference/   # flora, diseases, disease_steps + constants.py (ফসল, প্রজাতি, মাস)
+│   ├── farms/       # farms, hives, queens, hive_events, inspections, inspection_diseases, harvests
 │   ├── alerts/      # spray_alerts, notifications
-│   ├── community/   # posts, tags, comments, votes
-│   ├── trust/       # audit_log
+│   ├── trust/       # middleware — "কে বদলাল" (@app_user_id)
 │   └── common.py    # বাংলা সংখ্যা ও তারিখ
-├── sql/             # ডিজাইন, ডাটাবেজ তৈরি, seed  (পরে: view, procedure, trigger)
+├── sql/             # ডিজাইন, CHECK, index, view, function, procedure, trigger, event, seed
+│   └── legacy/      # পুরনো ৩০ টেবিলের SQL — migration 0001–0011-এর জন্য
 ├── queries/         # topic অনুযায়ী query — viva-র জন্য
 ├── db.ps1           # SQL চালানোর সহজ উপায়
 └── verify_api.py    # পুরো API একবারে যাচাই

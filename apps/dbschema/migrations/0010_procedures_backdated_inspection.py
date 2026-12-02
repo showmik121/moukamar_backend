@@ -3,6 +3,8 @@
 পরিবর্তন: পুরনো তারিখের পরিদর্শন লিখলে বাক্সের চলতি অবস্থা (filled,
 state) আর বদলায় না। procedure গুলো `DROP ... IF EXISTS` দিয়ে শুরু হয়,
 তাই ফাইলটা আবার চালানো নিরাপদ।
+
+এখন এটা sql/legacy/-এর হিমায়িত কপি পড়ে (পুরনো ৩০ টেবিলের জন্য লেখা), নতুন ১৫ টেবিলের SQL চালায় 0013_rebuild।
 """
 
 from django.db import migrations
@@ -17,5 +19,5 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.RunPython(run_sql_file('07_procedures.sql'), migrations.RunPython.noop),
+        migrations.RunPython(run_sql_file('legacy/07_procedures.sql'), migrations.RunPython.noop),
     ]

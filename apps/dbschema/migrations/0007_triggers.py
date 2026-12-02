@@ -5,6 +5,8 @@ trigger সেগুলো করে:
   • স্প্রে নোটিশ থেকে এলাকার খামারিদের সতর্কতা (apps/alerts/views.py)
   • posts.upvote_count-এর গণনা (apps/community/views.py)
 একই নিয়ম দুই জায়গায় থাকলে কাজ দুবার হতো।
+
+এখন এটা sql/legacy/-এর হিমায়িত কপি পড়ে (পুরনো ৩০ টেবিলের জন্য লেখা), নতুন ১৫ টেবিলের SQL চালায় 0013_rebuild।
 """
 
 from django.db import migrations
@@ -19,5 +21,5 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        sql_file_operation('08_triggers.sql', '08_triggers_down.sql'),
+        sql_file_operation('legacy/08_triggers.sql', 'legacy/08_triggers_down.sql'),
     ]

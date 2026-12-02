@@ -1,6 +1,8 @@
 """sql/02_constraints.sql — ব্যবসার নিয়মগুলো CHECK constraint হিসেবে।
 
 সব app-এর টেবিল তৈরি হওয়ার পর চলতে হবে, তাই প্রতিটার উপর নির্ভরতা।
+
+এখন এটা sql/legacy/-এর হিমায়িত কপি পড়ে (পুরনো ৩০ টেবিলের জন্য লেখা), নতুন ১৫ টেবিলের SQL চালায় 0013_rebuild।
 """
 
 from django.db import migrations
@@ -21,5 +23,5 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        sql_file_operation('02_constraints.sql', '02_constraints_down.sql'),
+        sql_file_operation('legacy/02_constraints.sql', 'legacy/02_constraints_down.sql'),
     ]

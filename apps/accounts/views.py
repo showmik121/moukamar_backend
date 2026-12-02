@@ -12,8 +12,8 @@ BACKEND = 'apps.accounts.backends.PhoneOrEmailBackend'
 
 
 def _with_profiles(queryset):
-    return queryset.select_related('upazila__district', 'farmer_profile',
-                                   'cropper_profile__main_crop')
+    # খামারি/কৃষকের ঘর এখন users-এর নিজের কলাম — শুধু এলাকা জোড়া লাগে
+    return queryset.select_related('upazila__district')
 
 
 class RegisterView(APIView):

@@ -29,26 +29,6 @@
 CREATE DATABASE /*!32312 IF NOT EXISTS*/ `moukhamar_db` /*!40100 DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci */ /*!80016 DEFAULT ENCRYPTION='N' */;
 
 USE `moukhamar_db`;
-DROP TABLE IF EXISTS `audit_log`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `audit_log` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
-  `table_name` varchar(64) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `row_pk` bigint NOT NULL,
-  `action` varchar(6) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `old_data` json DEFAULT NULL,
-  `new_data` json DEFAULT NULL,
-  `changed_at` datetime(6) NOT NULL,
-  `actor_id` bigint DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  KEY `ix_audit_row` (`table_name`,`row_pk`),
-  KEY `ix_audit_time` (`changed_at` DESC),
-  KEY `fk_audit_log_actor_id` (`actor_id`),
-  CONSTRAINT `fk_audit_log_actor_id` FOREIGN KEY (`actor_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `chk_audit_action` CHECK ((`action` in (_utf8mb4'INSERT',_utf8mb4'UPDATE',_utf8mb4'DELETE')))
-) ENGINE=InnoDB AUTO_INCREMENT=41 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `auth_group`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -86,56 +66,6 @@ CREATE TABLE `auth_permission` (
   CONSTRAINT `auth_permission_content_type_id_2f476e4b_fk_django_co` FOREIGN KEY (`content_type_id`) REFERENCES `django_content_type` (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=125 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `bee_species`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `bee_species` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
-  `name` varchar(60) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `sci_name` varchar(80) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `note` longtext COLLATE utf8mb4_unicode_ci NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `name` (`name`)
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `comments`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `comments` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
-  `text` longtext COLLATE utf8mb4_unicode_ci NOT NULL,
-  `created_at` datetime(6) NOT NULL,
-  `author_id` bigint NOT NULL,
-  `post_id` bigint NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `ix_comment_post` (`post_id`,`created_at`),
-  KEY `fk_comments_author_id` (`author_id`),
-  CONSTRAINT `fk_comments_author_id` FOREIGN KEY (`author_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_comments_post_id` FOREIGN KEY (`post_id`) REFERENCES `posts` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `cropper_profiles`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `cropper_profiles` (
-  `user_id` bigint NOT NULL,
-  `main_crop_id` bigint DEFAULT NULL,
-  PRIMARY KEY (`user_id`),
-  KEY `fk_cropper_profiles_main_crop_id` (`main_crop_id`),
-  CONSTRAINT `fk_cropper_profiles_main_crop_id` FOREIGN KEY (`main_crop_id`) REFERENCES `crops` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `fk_cropper_profiles_user_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `crops`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `crops` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
-  `name` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `name` (`name`)
-) ENGINE=InnoDB AUTO_INCREMENT=12 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `disease_steps`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -149,24 +79,10 @@ CREATE TABLE `disease_steps` (
   UNIQUE KEY `uq_disease_step_order` (`disease_id`,`kind`,`step_no`),
   FULLTEXT KEY `ft_disease_step_text` (`text`),
   CONSTRAINT `fk_disease_steps_disease_id` FOREIGN KEY (`disease_id`) REFERENCES `diseases` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `chk_disease_step_kind` CHECK ((`kind` in (_utf8mb4'sign',_utf8mb4'prevent',_utf8mb4'treat'))),
+  CONSTRAINT `chk_disease_step_kind` CHECK ((`kind` in (_utf8mb4'symptom',_utf8mb4'sign',_utf8mb4'prevent',_utf8mb4'treat'))),
   CONSTRAINT `chk_disease_step_no` CHECK ((`step_no` between 1 and 50)),
   CONSTRAINT `disease_steps_chk_1` CHECK ((`step_no` >= 0))
-) ENGINE=InnoDB AUTO_INCREMENT=49 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `disease_symptoms`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `disease_symptoms` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
-  `disease_id` bigint NOT NULL,
-  `symptom_id` bigint NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `disease_symptoms_disease_id_symptom_id_c7cfdfa6_uniq` (`disease_id`,`symptom_id`),
-  KEY `fk_disease_symptoms_symptom_id` (`symptom_id`),
-  CONSTRAINT `fk_disease_symptoms_disease_id` FOREIGN KEY (`disease_id`) REFERENCES `diseases` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_disease_symptoms_symptom_id` FOREIGN KEY (`symptom_id`) REFERENCES `symptoms` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=20 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=68 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `diseases`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -197,7 +113,7 @@ CREATE TABLE `districts` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `name` (`name`),
   CONSTRAINT `chk_district_point_in_bd` CHECK ((((`lat` is null) and (`lng` is null)) or ((`lat` between 20.5 and 26.7) and (`lng` between 88.0 and 92.7))))
-) ENGINE=InnoDB AUTO_INCREMENT=65 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=66 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `django_admin_log`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -239,7 +155,7 @@ CREATE TABLE `django_migrations` (
   `name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
   `applied` datetime(6) NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=55 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=74 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `django_session`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -250,37 +166,6 @@ CREATE TABLE `django_session` (
   `expire_date` datetime(6) NOT NULL,
   PRIMARY KEY (`session_key`),
   KEY `django_session_expire_date_a5c62663` (`expire_date`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `farm_flora`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `farm_flora` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
-  `farm_id` bigint NOT NULL,
-  `flora_id` bigint NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `farm_flora_farm_id_flora_id_d9f70977_uniq` (`farm_id`,`flora_id`),
-  KEY `fk_farm_flora_flora_id` (`flora_id`),
-  CONSTRAINT `fk_farm_flora_farm_id` FOREIGN KEY (`farm_id`) REFERENCES `farms` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_farm_flora_flora_id` FOREIGN KEY (`flora_id`) REFERENCES `flora` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `farmer_profiles`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `farmer_profiles` (
-  `user_id` bigint NOT NULL,
-  `farm_name` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `farm_type` varchar(15) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `experience_years` smallint unsigned NOT NULL,
-  `rating` decimal(2,1) NOT NULL,
-  PRIMARY KEY (`user_id`),
-  CONSTRAINT `fk_farmer_profiles_user_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `chk_farmer_experience_sane` CHECK ((`experience_years` <= 80)),
-  CONSTRAINT `chk_farmer_rating_range` CHECK ((`rating` between 0 and 5)),
-  CONSTRAINT `chk_farmer_type` CHECK ((`farm_type` in (_utf8mb4'স্থায়ী',_utf8mb4'ভ্রাম্যমাণ'))),
-  CONSTRAINT `farmer_profiles_chk_1` CHECK ((`experience_years` >= 0))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `farms`;
@@ -306,7 +191,7 @@ CREATE TABLE `farms` (
   CONSTRAINT `chk_farm_point_in_bd` CHECK ((((`lat` is null) and (`lng` is null)) or ((`lat` between 20.5 and 26.7) and (`lng` between 88.0 and 92.7)))),
   CONSTRAINT `chk_farm_status` CHECK ((`status` in (_utf8mb4'সক্রিয়',_utf8mb4'বিশ্রামে',_utf8mb4'বন্ধ'))),
   CONSTRAINT `chk_farm_type` CHECK ((`farm_type` in (_utf8mb4'স্থায়ী',_utf8mb4'ভ্রাম্যমাণ')))
-) ENGINE=InnoDB AUTO_INCREMENT=41 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=49 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `flora`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -316,23 +201,14 @@ CREATE TABLE `flora` (
   `name` varchar(80) COLLATE utf8mb4_unicode_ci NOT NULL,
   `where_found` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL,
   `is_dearth` tinyint(1) NOT NULL,
+  `bloom_from` smallint unsigned DEFAULT NULL,
+  `bloom_to` smallint unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `name` (`name`)
+  UNIQUE KEY `name` (`name`),
+  CONSTRAINT `chk_flora_bloom_range` CHECK (((`bloom_from` between 1 and 12) and (`bloom_to` between 1 and 12))),
+  CONSTRAINT `flora_chk_1` CHECK ((`bloom_from` >= 0)),
+  CONSTRAINT `flora_chk_2` CHECK ((`bloom_to` >= 0))
 ) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `flora_blooms`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `flora_blooms` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
-  `flora_id` bigint NOT NULL,
-  `month_id` smallint unsigned NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `flora_blooms_flora_id_month_id_c68b36cc_uniq` (`flora_id`,`month_id`),
-  KEY `fk_flora_blooms_month_id` (`month_id`),
-  CONSTRAINT `fk_flora_blooms_flora_id` FOREIGN KEY (`flora_id`) REFERENCES `flora` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_flora_blooms_month_id` FOREIGN KEY (`month_id`) REFERENCES `months` (`month_no`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=20 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `harvests`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -359,7 +235,7 @@ CREATE TABLE `harvests` (
   CONSTRAINT `chk_harvest_kg_positive` CHECK ((`kg` > 0)),
   CONSTRAINT `chk_harvest_kg_sane` CHECK ((`kg` <= 500)),
   CONSTRAINT `chk_harvest_moisture` CHECK (((`moisture` is null) or ((`moisture` > 0) and (`moisture` <= 30))))
-) ENGINE=InnoDB AUTO_INCREMENT=27 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=31 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!50003 SET @saved_cs_client      = @@character_set_client */ ;
 /*!50003 SET @saved_cs_results     = @@character_set_results */ ;
@@ -391,17 +267,37 @@ DELIMITER ;
 /*!50003 SET sql_mode              = 'STRICT_TRANS_TABLES' */ ;
 DELIMITER ;;
 /*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER `trg_harvest_after_update` AFTER UPDATE ON `harvests` FOR EACH ROW BEGIN
+    DECLARE v_old_code VARCHAR(20);
+    DECLARE v_new_code VARCHAR(20);
+
     IF NOT (OLD.kg <=> NEW.kg AND OLD.moisture <=> NEW.moisture
             AND OLD.harvest_date <=> NEW.harvest_date
             AND OLD.hive_id <=> NEW.hive_id) THEN
-        INSERT INTO audit_log (table_name, row_pk, action, actor_id,
-                               old_data, new_data, changed_at)
-        VALUES ('harvests', OLD.id, 'UPDATE',
+        SET v_old_code = (SELECT code FROM hives WHERE id = OLD.hive_id);
+        SET v_new_code = (SELECT code FROM hives WHERE id = NEW.hive_id);
+
+        INSERT INTO hive_events (hive_id, actor_id, event_date, kind, note, created_at)
+        VALUES (NEW.hive_id,
                 (SELECT id FROM users WHERE id = @app_user_id),
-                JSON_OBJECT('hive_id', OLD.hive_id, 'date', OLD.harvest_date,
-                            'kg', OLD.kg, 'moisture', OLD.moisture),
-                JSON_OBJECT('hive_id', NEW.hive_id, 'date', NEW.harvest_date,
-                            'kg', NEW.kg, 'moisture', NEW.moisture),
+                CURDATE(),
+                'edit',
+                LEFT(CONCAT('বাক্স ', IFNULL(v_new_code, '?'),
+                            '-এর মধু সংগ্রহ বদলানো হলো — ',
+                            CONCAT_WS('; ',
+                                IF(OLD.hive_id <=> NEW.hive_id, NULL,
+                                   CONCAT('বাক্স ', IFNULL(v_old_code, '?'),
+                                          ' → ', IFNULL(v_new_code, '?'))),
+                                IF(OLD.harvest_date <=> NEW.harvest_date, NULL,
+                                   CONCAT('তারিখ ',
+                                          fn_bn_digits(DATE_FORMAT(OLD.harvest_date, '%d-%m-%Y')),
+                                          ' → ',
+                                          fn_bn_digits(DATE_FORMAT(NEW.harvest_date, '%d-%m-%Y')))),
+                                IF(OLD.kg <=> NEW.kg, NULL,
+                                   CONCAT('মধু ', fn_kg_bn(OLD.kg), ' → ', fn_kg_bn(NEW.kg))),
+                                IF(OLD.moisture <=> NEW.moisture, NULL,
+                                   CONCAT('আর্দ্রতা ', IFNULL(fn_bn_digits(OLD.moisture), '—'),
+                                          ' → ', IFNULL(fn_bn_digits(NEW.moisture), '—'))))),
+                     300),
                 NOW());
     END IF;
 END */;;
@@ -420,13 +316,27 @@ DELIMITER ;
 /*!50003 SET sql_mode              = 'STRICT_TRANS_TABLES' */ ;
 DELIMITER ;;
 /*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER `trg_harvest_after_delete` AFTER DELETE ON `harvests` FOR EACH ROW BEGIN
-    INSERT INTO audit_log (table_name, row_pk, action, actor_id,
-                           old_data, new_data, changed_at)
-    VALUES ('harvests', OLD.id, 'DELETE',
+    DECLARE v_hive_id BIGINT DEFAULT NULL;
+    DECLARE v_code    VARCHAR(20) DEFAULT NULL;
+
+    -- সাধারণত বাক্সটা তখনো আছে (অ্যাপ আগে মধুর সারি মোছে, তারপর
+    -- বাক্স)। না থাকলে hive_id NULL — নাহলে FOREIGN KEY ভাঙত।
+    SET v_hive_id = (SELECT id FROM hives WHERE id = OLD.hive_id);
+    SET v_code    = (SELECT code FROM hives WHERE id = OLD.hive_id);
+
+    INSERT INTO hive_events (hive_id, actor_id, event_date, kind, note, created_at)
+    VALUES (v_hive_id,
             (SELECT id FROM users WHERE id = @app_user_id),
-            JSON_OBJECT('hive_id', OLD.hive_id, 'date', OLD.harvest_date,
-                        'kg', OLD.kg, 'moisture', OLD.moisture),
-            NULL, NOW());
+            CURDATE(),
+            'delete',
+            LEFT(CONCAT('বাক্স ', IFNULL(v_code, CONCAT('#', OLD.hive_id)),
+                        '-এর মধু সংগ্রহ মোছা হলো — ',
+                        fn_bn_digits(DATE_FORMAT(OLD.harvest_date, '%d-%m-%Y')),
+                        ' তারিখের ', fn_kg_bn(OLD.kg),
+                        IF(OLD.moisture IS NULL, '',
+                           CONCAT(', আর্দ্রতা ', fn_bn_digits(OLD.moisture)))),
+                 300),
+            NOW());
 END */;;
 DELIMITER ;
 /*!50003 SET sql_mode              = @saved_sql_mode */ ;
@@ -443,14 +353,14 @@ CREATE TABLE `hive_events` (
   `note` varchar(300) COLLATE utf8mb4_unicode_ci NOT NULL,
   `created_at` datetime(6) NOT NULL,
   `actor_id` bigint DEFAULT NULL,
-  `hive_id` bigint NOT NULL,
+  `hive_id` bigint DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `ix_hive_event_date` (`hive_id`,`event_date` DESC),
   KEY `fk_hive_events_actor_id` (`actor_id`),
   CONSTRAINT `fk_hive_events_actor_id` FOREIGN KEY (`actor_id`) REFERENCES `users` (`id`) ON DELETE SET NULL,
-  CONSTRAINT `fk_hive_events_hive_id` FOREIGN KEY (`hive_id`) REFERENCES `hives` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `chk_hive_event_kind` CHECK ((`kind` in (_utf8mb4'inspect',_utf8mb4'harvest',_utf8mb4'queen',_utf8mb4'move',_utf8mb4'disease',_utf8mb4'other')))
-) ENGINE=InnoDB AUTO_INCREMENT=77 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  CONSTRAINT `fk_hive_events_hive_id` FOREIGN KEY (`hive_id`) REFERENCES `hives` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `chk_hive_event_kind` CHECK ((`kind` in (_utf8mb4'inspect',_utf8mb4'harvest',_utf8mb4'queen',_utf8mb4'move',_utf8mb4'disease',_utf8mb4'other',_utf8mb4'edit',_utf8mb4'delete')))
+) ENGINE=InnoDB AUTO_INCREMENT=93 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `hives`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -464,13 +374,11 @@ CREATE TABLE `hives` (
   `installed_on` date DEFAULT NULL,
   `created_at` datetime(6) NOT NULL,
   `farm_id` bigint NOT NULL,
-  `species_id` bigint NOT NULL,
+  `species` varchar(60) COLLATE utf8mb4_unicode_ci NOT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `code` (`code`),
   KEY `ix_hive_farm_state` (`farm_id`,`state`),
-  KEY `fk_hives_species_id` (`species_id`),
   CONSTRAINT `fk_hives_farm_id` FOREIGN KEY (`farm_id`) REFERENCES `farms` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_hives_species_id` FOREIGN KEY (`species_id`) REFERENCES `bee_species` (`id`) ON DELETE RESTRICT,
   CONSTRAINT `chk_hive_filled_within_frames` CHECK ((`filled` <= `frames`)),
   CONSTRAINT `chk_hive_frames_range` CHECK ((`frames` between 1 and 40)),
   CONSTRAINT `chk_hive_state` CHECK ((`state` in (_utf8mb4'সবল',_utf8mb4'দুর্বল',_utf8mb4'রানীহীন'))),
@@ -491,17 +399,34 @@ DELIMITER ;;
     -- কিছু আসলেই বদলালে তবেই লেখা — created_at ছোঁয়ার জন্য নয়
     IF NOT (OLD.code <=> NEW.code AND OLD.farm_id <=> NEW.farm_id
             AND OLD.state <=> NEW.state AND OLD.frames <=> NEW.frames
-            AND OLD.filled <=> NEW.filled AND OLD.species_id <=> NEW.species_id) THEN
-        INSERT INTO audit_log (table_name, row_pk, action, actor_id,
-                               old_data, new_data, changed_at)
-        VALUES ('hives', OLD.id, 'UPDATE',
+            AND OLD.filled <=> NEW.filled AND OLD.species <=> NEW.species) THEN
+        INSERT INTO hive_events (hive_id, actor_id, event_date, kind, note, created_at)
+        VALUES (NEW.id,
                 (SELECT id FROM users WHERE id = @app_user_id),
-                JSON_OBJECT('code', OLD.code, 'farm_id', OLD.farm_id,
-                            'state', OLD.state, 'frames', OLD.frames,
-                            'filled', OLD.filled, 'species_id', OLD.species_id),
-                JSON_OBJECT('code', NEW.code, 'farm_id', NEW.farm_id,
-                            'state', NEW.state, 'frames', NEW.frames,
-                            'filled', NEW.filled, 'species_id', NEW.species_id),
+                CURDATE(),
+                'edit',
+                -- CONCAT_WS NULL বাদ দেয় — তাই যে ঘর বদলায়নি সেটা IF দিয়ে
+                -- NULL করে দিলেই লাইনে শুধু বদলানো ঘরগুলো থাকে
+                LEFT(CONCAT('বাক্স ', NEW.code, ' বদলানো হলো — ',
+                            CONCAT_WS('; ',
+                                IF(OLD.code <=> NEW.code, NULL,
+                                   CONCAT('কোড ', OLD.code, ' → ', NEW.code)),
+                                IF(OLD.farm_id <=> NEW.farm_id, NULL,
+                                   CONCAT('খামার ',
+                                          IFNULL((SELECT name FROM farms WHERE id = OLD.farm_id), '?'),
+                                          ' → ',
+                                          IFNULL((SELECT name FROM farms WHERE id = NEW.farm_id), '?'))),
+                                IF(OLD.state <=> NEW.state, NULL,
+                                   CONCAT('অবস্থা ', OLD.state, ' → ', NEW.state)),
+                                IF(OLD.frames <=> NEW.frames, NULL,
+                                   CONCAT('ফ্রেম ', fn_bn_digits(OLD.frames),
+                                          ' → ', fn_bn_digits(NEW.frames))),
+                                IF(OLD.filled <=> NEW.filled, NULL,
+                                   CONCAT('ভরা ফ্রেম ', fn_bn_digits(OLD.filled),
+                                          ' → ', fn_bn_digits(NEW.filled))),
+                                IF(OLD.species <=> NEW.species, NULL,
+                                   CONCAT('প্রজাতি ', OLD.species, ' → ', NEW.species)))),
+                     300),
                 NOW());
     END IF;
 END */;;
@@ -520,14 +445,20 @@ DELIMITER ;
 /*!50003 SET sql_mode              = 'STRICT_TRANS_TABLES' */ ;
 DELIMITER ;;
 /*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER `trg_hive_after_delete` AFTER DELETE ON `hives` FOR EACH ROW BEGIN
-    INSERT INTO audit_log (table_name, row_pk, action, actor_id,
-                           old_data, new_data, changed_at)
-    VALUES ('hives', OLD.id, 'DELETE',
+    -- বাক্সটা আর নেই, তাই hive_id NULL — কোন বাক্স ছিল সেটা note-এ
+    INSERT INTO hive_events (hive_id, actor_id, event_date, kind, note, created_at)
+    VALUES (NULL,
             (SELECT id FROM users WHERE id = @app_user_id),
-            JSON_OBJECT('code', OLD.code, 'farm_id', OLD.farm_id,
-                        'state', OLD.state, 'frames', OLD.frames,
-                        'filled', OLD.filled),
-            NULL, NOW());
+            CURDATE(),
+            'delete',
+            LEFT(CONCAT('বাক্স ', OLD.code, ' মোছা হলো — খামার ',
+                        IFNULL((SELECT name FROM farms WHERE id = OLD.farm_id), '?'),
+                        ', অবস্থা ', OLD.state,
+                        ', ভরা ফ্রেম ', fn_bn_digits(OLD.filled),
+                        '/', fn_bn_digits(OLD.frames),
+                        ', প্রজাতি ', OLD.species),
+                 300),
+            NOW());
 END */;;
 DELIMITER ;
 /*!50003 SET sql_mode              = @saved_sql_mode */ ;
@@ -548,7 +479,7 @@ CREATE TABLE `inspection_diseases` (
   CONSTRAINT `fk_inspection_diseases_disease_id` FOREIGN KEY (`disease_id`) REFERENCES `diseases` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_inspection_diseases_inspection_id` FOREIGN KEY (`inspection_id`) REFERENCES `inspections` (`id`) ON DELETE CASCADE,
   CONSTRAINT `chk_inspection_disease_severity` CHECK ((`severity` in (_utf8mb4'low',_utf8mb4'mid',_utf8mb4'high')))
-) ENGINE=InnoDB AUTO_INCREMENT=33 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=41 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!50003 SET @saved_cs_client      = @@character_set_client */ ;
 /*!50003 SET @saved_cs_results     = @@character_set_results */ ;
@@ -616,7 +547,7 @@ CREATE TABLE `inspections` (
   CONSTRAINT `chk_inspection_frames_sane` CHECK ((`frames_filled` <= 40)),
   CONSTRAINT `chk_inspection_state` CHECK ((`state` in (_utf8mb4'সবল',_utf8mb4'দুর্বল',_utf8mb4'রানীহীন'))),
   CONSTRAINT `inspections_chk_1` CHECK ((`frames_filled` >= 0))
-) ENGINE=InnoDB AUTO_INCREMENT=43 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=47 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!50003 SET @saved_cs_client      = @@character_set_client */ ;
 /*!50003 SET @saved_cs_results     = @@character_set_results */ ;
@@ -647,17 +578,6 @@ DELIMITER ;
 /*!50003 SET character_set_client  = @saved_cs_client */ ;
 /*!50003 SET character_set_results = @saved_cs_results */ ;
 /*!50003 SET collation_connection  = @saved_col_connection */ ;
-DROP TABLE IF EXISTS `months`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `months` (
-  `month_no` smallint unsigned NOT NULL,
-  `name_bn` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
-  PRIMARY KEY (`month_no`),
-  CONSTRAINT `chk_month_range` CHECK ((`month_no` between 1 and 12)),
-  CONSTRAINT `months_chk_1` CHECK ((`month_no` >= 0))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `notifications`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -676,94 +596,7 @@ CREATE TABLE `notifications` (
   KEY `ix_notif_unread_recent` (`recipient_id`,`unread`,`created_at`),
   CONSTRAINT `fk_notifications_recipient_id` FOREIGN KEY (`recipient_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
   CONSTRAINT `chk_notification_kind` CHECK ((`kind` in (_utf8mb4'spray',_utf8mb4'disease',_utf8mb4'inspection',_utf8mb4'other')))
-) ENGINE=InnoDB AUTO_INCREMENT=44 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `post_tags`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `post_tags` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
-  `post_id` bigint NOT NULL,
-  `tag_id` bigint NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `post_tags_post_id_tag_id_e786772a_uniq` (`post_id`,`tag_id`),
-  KEY `fk_post_tags_tag_id` (`tag_id`),
-  CONSTRAINT `fk_post_tags_post_id` FOREIGN KEY (`post_id`) REFERENCES `posts` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_post_tags_tag_id` FOREIGN KEY (`tag_id`) REFERENCES `tags` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `post_votes`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `post_votes` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
-  `created_at` datetime(6) NOT NULL,
-  `post_id` bigint NOT NULL,
-  `user_id` bigint NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uq_one_vote_per_user` (`post_id`,`user_id`),
-  KEY `fk_post_votes_user_id` (`user_id`),
-  CONSTRAINT `fk_post_votes_post_id` FOREIGN KEY (`post_id`) REFERENCES `posts` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_post_votes_user_id` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-/*!50003 SET @saved_cs_client      = @@character_set_client */ ;
-/*!50003 SET @saved_cs_results     = @@character_set_results */ ;
-/*!50003 SET @saved_col_connection = @@collation_connection */ ;
-/*!50003 SET character_set_client  = utf8mb4 */ ;
-/*!50003 SET character_set_results = utf8mb4 */ ;
-/*!50003 SET collation_connection  = utf8mb4_0900_ai_ci */ ;
-/*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
-/*!50003 SET sql_mode              = 'STRICT_TRANS_TABLES' */ ;
-DELIMITER ;;
-/*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER `trg_post_vote_after_insert` AFTER INSERT ON `post_votes` FOR EACH ROW BEGIN
-    UPDATE posts SET upvote_count = upvote_count + 1 WHERE id = NEW.post_id;
-END */;;
-DELIMITER ;
-/*!50003 SET sql_mode              = @saved_sql_mode */ ;
-/*!50003 SET character_set_client  = @saved_cs_client */ ;
-/*!50003 SET character_set_results = @saved_cs_results */ ;
-/*!50003 SET collation_connection  = @saved_col_connection */ ;
-/*!50003 SET @saved_cs_client      = @@character_set_client */ ;
-/*!50003 SET @saved_cs_results     = @@character_set_results */ ;
-/*!50003 SET @saved_col_connection = @@collation_connection */ ;
-/*!50003 SET character_set_client  = utf8mb4 */ ;
-/*!50003 SET character_set_results = utf8mb4 */ ;
-/*!50003 SET collation_connection  = utf8mb4_0900_ai_ci */ ;
-/*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
-/*!50003 SET sql_mode              = 'STRICT_TRANS_TABLES' */ ;
-DELIMITER ;;
-/*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER `trg_post_vote_after_delete` AFTER DELETE ON `post_votes` FOR EACH ROW BEGIN
-    -- GREATEST দিয়ে ঋণাত্মক হওয়া আটকানো
-    UPDATE posts
-       SET upvote_count = GREATEST(0, CAST(upvote_count AS SIGNED) - 1)
-     WHERE id = OLD.post_id;
-END */;;
-DELIMITER ;
-/*!50003 SET sql_mode              = @saved_sql_mode */ ;
-/*!50003 SET character_set_client  = @saved_cs_client */ ;
-/*!50003 SET character_set_results = @saved_cs_results */ ;
-/*!50003 SET collation_connection  = @saved_col_connection */ ;
-DROP TABLE IF EXISTS `posts`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `posts` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
-  `category` varchar(15) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `title` varchar(200) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `body` longtext COLLATE utf8mb4_unicode_ci NOT NULL,
-  `resource_type` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `price` varchar(80) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `upvote_count` int unsigned NOT NULL,
-  `created_at` datetime(6) NOT NULL,
-  `author_id` bigint NOT NULL,
-  PRIMARY KEY (`id`),
-  KEY `ix_post_category_date` (`category`,`created_at` DESC),
-  KEY `fk_posts_author_id` (`author_id`),
-  CONSTRAINT `fk_posts_author_id` FOREIGN KEY (`author_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `chk_post_category` CHECK ((`category` in (_utf8mb4'flora',_utf8mb4'resource',_utf8mb4'qa',_utf8mb4'tips'))),
-  CONSTRAINT `posts_chk_1` CHECK ((`upvote_count` >= 0))
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=56 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `queens`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -846,17 +679,15 @@ CREATE TABLE `spray_alerts` (
   `chemical` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
   `notes` longtext COLLATE utf8mb4_unicode_ci NOT NULL,
   `created_at` datetime(6) NOT NULL,
-  `crop_id` bigint NOT NULL,
   `cropper_id` bigint NOT NULL,
   `upazila_id` bigint NOT NULL,
+  `crop` varchar(60) COLLATE utf8mb4_unicode_ci NOT NULL,
   PRIMARY KEY (`id`),
   KEY `ix_spray_upazila_date` (`upazila_id`,`spray_date` DESC),
   KEY `fk_spray_alerts_cropper_id` (`cropper_id`),
-  KEY `fk_spray_alerts_crop_id` (`crop_id`),
-  CONSTRAINT `fk_spray_alerts_crop_id` FOREIGN KEY (`crop_id`) REFERENCES `crops` (`id`) ON DELETE RESTRICT,
   CONSTRAINT `fk_spray_alerts_cropper_id` FOREIGN KEY (`cropper_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_spray_alerts_upazila_id` FOREIGN KEY (`upazila_id`) REFERENCES `upazilas` (`id`) ON DELETE RESTRICT
-) ENGINE=InnoDB AUTO_INCREMENT=24 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=28 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!50003 SET @saved_cs_client      = @@character_set_client */ ;
 /*!50003 SET @saved_cs_results     = @@character_set_results */ ;
@@ -874,7 +705,7 @@ DELIMITER ;;
            'spray',
            CONCAT('কীটনাশক স্প্রে — ', up.name),
            CONCAT(DATE_FORMAT(NEW.spray_date, '%d-%m-%Y'), ' তারিখে ',
-                  c.name, ' খেতে স্প্রে হবে (কৃষক: ', cu.name,
+                  NEW.crop, ' খেতে স্প্রে হবে (কৃষক: ', cu.name,
                   ')। বাক্স ঢেকে রাখুন।'),
            'spray_alerts',
            NEW.id,
@@ -882,7 +713,6 @@ DELIMITER ;;
            NOW()
       FROM users u
       JOIN upazilas up ON up.id = NEW.upazila_id
-      JOIN crops c     ON c.id = NEW.crop_id
       JOIN users cu    ON cu.id = NEW.cropper_id
      WHERE u.role = 'farmer'
        AND u.upazila_id = NEW.upazila_id
@@ -893,28 +723,6 @@ DELIMITER ;
 /*!50003 SET character_set_client  = @saved_cs_client */ ;
 /*!50003 SET character_set_results = @saved_cs_results */ ;
 /*!50003 SET collation_connection  = @saved_col_connection */ ;
-DROP TABLE IF EXISTS `symptoms`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `symptoms` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
-  `code` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `name` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `code` (`code`),
-  FULLTEXT KEY `ft_symptom_name` (`name`)
-) ENGINE=InnoDB AUTO_INCREMENT=11 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `tags`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `tags` (
-  `id` bigint NOT NULL AUTO_INCREMENT,
-  `name` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `name` (`name`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `upazilas`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!50503 SET character_set_client = utf8mb4 */;
@@ -926,7 +734,7 @@ CREATE TABLE `upazilas` (
   UNIQUE KEY `uq_upazila_per_district` (`district_id`,`name`),
   KEY `ix_upazila_name` (`name`),
   CONSTRAINT `fk_upazilas_district_id` FOREIGN KEY (`district_id`) REFERENCES `districts` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=506 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=507 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `users`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -944,6 +752,11 @@ CREATE TABLE `users` (
   `is_staff` tinyint(1) NOT NULL,
   `created_at` datetime(6) NOT NULL,
   `upazila_id` bigint DEFAULT NULL,
+  `farm_name` varchar(120) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `farm_type` varchar(15) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `experience_years` smallint unsigned NOT NULL,
+  `rating` decimal(2,1) NOT NULL,
+  `main_crop` varchar(60) COLLATE utf8mb4_unicode_ci NOT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `phone` (`phone`),
   UNIQUE KEY `email` (`email`),
@@ -951,10 +764,14 @@ CREATE TABLE `users` (
   KEY `ix_user_upazila` (`upazila_id`),
   KEY `ix_user_role_upazila_active` (`role`,`upazila_id`,`is_active`),
   CONSTRAINT `fk_users_upazila_id` FOREIGN KEY (`upazila_id`) REFERENCES `upazilas` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `chk_user_experience_sane` CHECK ((`experience_years` <= 80)),
+  CONSTRAINT `chk_user_farm_type` CHECK ((`farm_type` in (_utf8mb4'স্থায়ী',_utf8mb4'ভ্রাম্যমাণ'))),
   CONSTRAINT `chk_user_has_contact` CHECK (((`phone` is not null) or (`email` is not null))),
   CONSTRAINT `chk_user_phone_format` CHECK (((`phone` is null) or regexp_like(`phone`,_utf8mb4'^01[3-9][0-9]{8}$'))),
-  CONSTRAINT `chk_user_role` CHECK ((`role` in (_utf8mb4'farmer',_utf8mb4'cropper',_utf8mb4'admin')))
-) ENGINE=InnoDB AUTO_INCREMENT=27 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  CONSTRAINT `chk_user_rating_range` CHECK ((`rating` between 0 and 5)),
+  CONSTRAINT `chk_user_role` CHECK ((`role` in (_utf8mb4'farmer',_utf8mb4'cropper',_utf8mb4'admin'))),
+  CONSTRAINT `users_chk_1` CHECK ((`experience_years` >= 0))
+) ENGINE=InnoDB AUTO_INCREMENT=31 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `users_groups`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
@@ -1011,7 +828,6 @@ SET @saved_cs_client     = @@character_set_client;
  1 AS `kind`,
  1 AS `risk`,
  1 AS `symptom_count`,
- 1 AS `symptom_codes`,
  1 AS `symptom_names`,
  1 AS `treat_steps`,
  1 AS `prevent_steps`*/;
@@ -1155,7 +971,7 @@ DELIMITER ;;
 /*!50003 SET sql_mode              = 'STRICT_TRANS_TABLES' */ ;;
 /*!50003 SET @saved_time_zone      = @@time_zone */ ;;
 /*!50003 SET time_zone             = 'SYSTEM' */ ;;
-/*!50106 CREATE*/ /*!50117 DEFINER=`root`@`localhost`*/ /*!50106 EVENT `ev_cleanup_old_notifications` ON SCHEDULE EVERY 1 WEEK STARTS '2026-11-25 03:00:00' ON COMPLETION PRESERVE ENABLE COMMENT 'পড়া ও ৬০ দিনের পুরনো সতর্কতা মোছা, সপ্তাহে একবার' DO BEGIN
+/*!50106 CREATE*/ /*!50117 DEFINER=`root`@`localhost`*/ /*!50106 EVENT `ev_cleanup_old_notifications` ON SCHEDULE EVERY 1 WEEK STARTS '2026-12-03 03:00:00' ON COMPLETION PRESERVE ENABLE COMMENT 'পড়া ও ৬০ দিনের পুরনো সতর্কতা মোছা, সপ্তাহে একবার' DO BEGIN
     DELETE FROM notifications
      WHERE unread = 0
        AND created_at < DATE_SUB(NOW(), INTERVAL 60 DAY);
@@ -1177,14 +993,16 @@ DELIMITER ;;
 /*!50003 SET sql_mode              = 'STRICT_TRANS_TABLES' */ ;;
 /*!50003 SET @saved_time_zone      = @@time_zone */ ;;
 /*!50003 SET time_zone             = 'SYSTEM' */ ;;
-/*!50106 CREATE*/ /*!50117 DEFINER=`root`@`localhost`*/ /*!50106 EVENT `ev_dearth_season_notice` ON SCHEDULE EVERY 1 MONTH STARTS '2026-12-01 08:00:00' ON COMPLETION PRESERVE ENABLE COMMENT 'সামনের মাসে ফুল কম হলে খামারিদের আগাম খবর' DO BEGIN
+/*!50106 CREATE*/ /*!50117 DEFINER=`root`@`localhost`*/ /*!50106 EVENT `ev_dearth_season_notice` ON SCHEDULE EVERY 1 MONTH STARTS '2027-01-01 08:00:00' ON COMPLETION PRESERVE ENABLE COMMENT 'সামনের মাসে ফুল কম হলে খামারিদের আগাম খবর' DO BEGIN
     DECLARE v_next TINYINT;
     DECLARE v_name VARCHAR(20);
 
     SET v_next = MONTH(CURDATE() + INTERVAL 1 MONTH);
 
     IF fn_is_dearth_month(v_next) = 1 THEN
-        SELECT name_bn INTO v_name FROM months WHERE month_no = v_next;
+        SET v_name = ELT(v_next,
+                         'জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন',
+                         'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর');
 
         INSERT INTO notifications (recipient_id, kind, title, body,
                                    ref_table, ref_id, unread, created_at)
@@ -1218,14 +1036,14 @@ DELIMITER ;;
 /*!50003 SET sql_mode              = 'STRICT_TRANS_TABLES' */ ;;
 /*!50003 SET @saved_time_zone      = @@time_zone */ ;;
 /*!50003 SET time_zone             = 'SYSTEM' */ ;;
-/*!50106 CREATE*/ /*!50117 DEFINER=`root`@`localhost`*/ /*!50106 EVENT `ev_nightly_overdue_alerts` ON SCHEDULE EVERY 1 DAY STARTS '2026-11-25 21:00:00' ON COMPLETION PRESERVE ENABLE COMMENT 'বাকি পরিদর্শনের সতর্কতা, প্রতি রাত ৯টা' DO BEGIN
+/*!50106 CREATE*/ /*!50117 DEFINER=`root`@`localhost`*/ /*!50106 EVENT `ev_nightly_overdue_alerts` ON SCHEDULE EVERY 1 DAY STARTS '2026-12-03 21:00:00' ON COMPLETION PRESERVE ENABLE COMMENT 'বাকি পরিদর্শনের সতর্কতা, প্রতি রাত ৯টা' DO BEGIN
     INSERT INTO notifications (recipient_id, kind, title, body,
                                ref_table, ref_id, unread, created_at)
     SELECT v.owner_id,
            'inspection',
            CONCAT('পরিদর্শন বাকি — ', v.code),
            CONCAT(v.farm_name, ' খামারের ', v.code, ' বাক্স ',
-                  IF(v.days_since_inspection >= 999,
+                  IF(v.days_since_inspection IS NULL OR v.days_since_inspection >= 999,
                      'কখনো পরিদর্শন হয়নি',
                      CONCAT(fn_bn_digits(v.days_since_inspection),
                             ' দিন ধরে দেখা হয়নি')),
@@ -1437,9 +1255,11 @@ BEGIN
 
     SELECT COUNT(*) INTO v_count
       FROM flora f
-      JOIN flora_blooms fb ON fb.flora_id = f.id
-     WHERE fb.month_id = p_month
-       AND f.is_dearth = 1;
+     WHERE f.is_dearth = 1
+       AND (   (f.bloom_from <= f.bloom_to
+                AND p_month BETWEEN f.bloom_from AND f.bloom_to)
+            OR (f.bloom_from > f.bloom_to
+                AND (p_month >= f.bloom_from OR p_month <= f.bloom_to)));
 
     RETURN IF(v_count > 0, 1, 0);
 END ;;
@@ -1512,7 +1332,7 @@ DELIMITER ;
 /*!50003 SET character_set_results = utf8mb4 */ ;
 /*!50003 SET collation_connection  = utf8mb4_0900_ai_ci */ ;
 /*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
-/*!50003 SET sql_mode              = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION' */ ;
+/*!50003 SET sql_mode              = 'STRICT_TRANS_TABLES' */ ;
 DELIMITER ;;
 CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_add_harvest`(
     IN  p_code         VARCHAR(20),
@@ -1583,7 +1403,7 @@ DELIMITER ;
 /*!50003 SET character_set_results = utf8mb4 */ ;
 /*!50003 SET collation_connection  = utf8mb4_0900_ai_ci */ ;
 /*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
-/*!50003 SET sql_mode              = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION' */ ;
+/*!50003 SET sql_mode              = 'STRICT_TRANS_TABLES' */ ;
 DELIMITER ;;
 CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_move_hive`(
     IN p_code           VARCHAR(20),
@@ -1598,7 +1418,7 @@ BEGIN
     DECLARE v_old_name     VARCHAR(120);
     DECLARE v_new_name     VARCHAR(120);
 
-    
+    -- যেকোনো SQL ভুলে পুরো কাজটা বাতিল, আর ভুলটা উপরে পাঠিয়ে দেওয়া
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
         ROLLBACK;
@@ -1624,7 +1444,7 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'যে খামারে সরাতে চাইছেন সেটা নেই';
     END IF;
 
-    
+    -- নিজের বাক্স অন্যের খামারে সরানো যাবে না
     IF v_old_owner <> v_new_owner THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'অন্য খামারির খামারে বাক্স সরানো যায় না';
     END IF;
@@ -1659,7 +1479,7 @@ DELIMITER ;
 /*!50003 SET character_set_results = utf8mb4 */ ;
 /*!50003 SET collation_connection  = utf8mb4_0900_ai_ci */ ;
 /*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
-/*!50003 SET sql_mode              = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION' */ ;
+/*!50003 SET sql_mode              = 'STRICT_TRANS_TABLES' */ ;
 DELIMITER ;;
 CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_new_queen`(
     IN p_code     VARCHAR(20),
@@ -1685,12 +1505,12 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'এই কোডের বাক্স নেই';
     END IF;
 
-    
+    -- আগের চলতি রানী বন্ধ
     UPDATE queens
        SET removed_on = CURDATE()
      WHERE hive_id = v_hive_id AND removed_on IS NULL;
 
-    
+    -- নতুন রানী
     INSERT INTO queens (hive_id, source, color_mark, installed_on, removed_on, note)
     VALUES (v_hive_id, IFNULL(p_source, ''), IFNULL(p_color, ''), CURDATE(), NULL, '');
 
@@ -1699,7 +1519,7 @@ BEGIN
             CONCAT('নতুন রানী বসানো হলো', IF(p_source IS NULL OR p_source = '',
                                               '', CONCAT(' (', p_source, ')'))), NOW());
 
-    
+    -- রানীহীন বাক্সে রানী বসলে আর "রানীহীন" থাকে না
     IF v_state = 'রানীহীন' THEN
         UPDATE hives SET state = 'দুর্বল' WHERE id = v_hive_id;
     END IF;
@@ -1722,7 +1542,7 @@ DELIMITER ;
 /*!50003 SET character_set_results = utf8mb4 */ ;
 /*!50003 SET collation_connection  = utf8mb4_0900_ai_ci */ ;
 /*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
-/*!50003 SET sql_mode              = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION' */ ;
+/*!50003 SET sql_mode              = 'STRICT_TRANS_TABLES' */ ;
 DELIMITER ;;
 CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_notify_overdue_inspections`(
     IN  p_owner_id BIGINT,
@@ -1759,11 +1579,13 @@ BEGIN
         VALUES (v_owner, 'inspection',
                 CONCAT('পরিদর্শন বাকি — ', v_code),
                 CONCAT(v_farm, ' খামারের ', v_code, ' বাক্স ',
-                       IF(v_days >= 999, 'কখনো পরিদর্শন হয়নি',
+                       -- কখনো পরিদর্শন না হওয়া বাক্সে দিন NULL — আগে তখন পুরো
+                       -- body NULL হয়ে INSERT ভেঙে যেত
+                       IF(v_days IS NULL OR v_days >= 999, 'কখনো পরিদর্শন হয়নি',
                           CONCAT(fn_bn_digits(v_days), ' দিন ধরে দেখা হয়নি')),
                        '। একবার দেখে নিন।'),
-                
-                
+                -- ref_id বসানো হয় যাতে sql/09_events.sql-এর রাতের event
+                -- বুঝতে পারে এই বাক্সের জন্য সদ্য সতর্কতা দেওয়া হয়েছে
                 'hives', v_hive, 1, NOW());
 
         SET p_sent = p_sent + 1;
@@ -1784,7 +1606,7 @@ DELIMITER ;
 /*!50003 SET character_set_results = utf8mb4 */ ;
 /*!50003 SET collation_connection  = utf8mb4_0900_ai_ci */ ;
 /*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
-/*!50003 SET sql_mode              = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION' */ ;
+/*!50003 SET sql_mode              = 'STRICT_TRANS_TABLES' */ ;
 DELIMITER ;;
 CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_record_inspection`(
     IN p_code          VARCHAR(20),
@@ -1821,7 +1643,7 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'এই কোডের বাক্স নেই';
     END IF;
 
-    
+    -- CHECK constraint অন্য টেবিল দেখতে পারে না, তাই এই যাচাইটা এখানে
     IF p_frames_filled > v_frames THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'ভরা ফ্রেম বাক্সের মোট ফ্রেমের বেশি হতে পারে না';
     END IF;
@@ -1837,7 +1659,7 @@ BEGIN
 
     SET p_inspection_id = LAST_INSERT_ID();
 
-    
+    -- রোগের কোড ভাঙা: 'varroa,waxmoth' → একটা একটা
     SET v_rest = IFNULL(p_disease_codes, '');
 
     WHILE CHAR_LENGTH(v_rest) > 0 DO
@@ -1853,7 +1675,7 @@ BEGIN
             SET v_disease_id = NULL;
             SELECT id INTO v_disease_id FROM diseases WHERE code = v_one;
 
-            
+            -- অচেনা কোড হলে পুরো পরিদর্শন বাতিল না করে শুধু ওটা বাদ
             SAVEPOINT before_disease;
             IF v_disease_id IS NULL THEN
                 ROLLBACK TO SAVEPOINT before_disease;
@@ -1865,10 +1687,14 @@ BEGIN
         END IF;
     END WHILE;
 
-    
-    UPDATE hives
-       SET filled = p_frames_filled, state = p_state
-     WHERE id = v_hive_id;
+    -- বাক্সের চলতি অবস্থা হালনাগাদ — শুধু এটাই সবচেয়ে নতুন পরিদর্শন হলে।
+    -- পুরনো তারিখের পরিদর্শন পরে লিখলে বাক্সের এখনকার অবস্থা মুছে যেত।
+    IF NOT EXISTS (SELECT 1 FROM inspections
+                    WHERE hive_id = v_hive_id AND inspect_date > p_date) THEN
+        UPDATE hives
+           SET filled = p_frames_filled, state = p_state
+         WHERE id = v_hive_id;
+    END IF;
 
     INSERT INTO hive_events (hive_id, actor_id, event_date, kind, note, created_at)
     VALUES (v_hive_id, p_inspector_id, p_date, 'inspect',
@@ -1890,7 +1716,7 @@ DELIMITER ;
 /*!50003 SET character_set_results = utf8mb4 */ ;
 /*!50003 SET collation_connection  = utf8mb4_0900_ai_ci */ ;
 /*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
-/*!50003 SET sql_mode              = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION' */ ;
+/*!50003 SET sql_mode              = 'STRICT_TRANS_TABLES' */ ;
 DELIMITER ;;
 CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_season_report`(
     IN  p_owner_id      BIGINT,
@@ -1912,7 +1738,7 @@ BEGIN
      WHERE f.owner_id = p_owner_id
        AND YEAR(hh.harvest_date) = p_year;
 
-    
+    -- সবচেয়ে বেশি মধু দেওয়া বাক্স
     SET p_best_hive = NULL;
     SET p_best_kg = 0;
 
@@ -2009,7 +1835,7 @@ USE `moukhamar_db`;
 /*!50001 SET collation_connection      = utf8mb4_0900_ai_ci */;
 /*!50001 CREATE ALGORITHM=UNDEFINED */
 /*!50013 DEFINER=`root`@`localhost` SQL SECURITY DEFINER */
-/*!50001 VIEW `v_disease_symptoms` AS select `d`.`id` AS `disease_id`,`d`.`code` AS `disease_code`,`d`.`name` AS `disease`,`d`.`kind` AS `kind`,`d`.`risk` AS `risk`,count(`s`.`id`) AS `symptom_count`,group_concat(`s`.`code` order by `s`.`code` ASC separator ',') AS `symptom_codes`,group_concat(`s`.`name` order by `s`.`code` ASC separator ' · ') AS `symptom_names`,(select count(0) from `disease_steps` `st` where ((`st`.`disease_id` = `d`.`id`) and (`st`.`kind` = 'treat'))) AS `treat_steps`,(select count(0) from `disease_steps` `st` where ((`st`.`disease_id` = `d`.`id`) and (`st`.`kind` = 'prevent'))) AS `prevent_steps` from ((`diseases` `d` left join `disease_symptoms` `ds` on((`ds`.`disease_id` = `d`.`id`))) left join `symptoms` `s` on((`s`.`id` = `ds`.`symptom_id`))) group by `d`.`id`,`d`.`code`,`d`.`name`,`d`.`kind`,`d`.`risk` */;
+/*!50001 VIEW `v_disease_symptoms` AS select `d`.`id` AS `disease_id`,`d`.`code` AS `disease_code`,`d`.`name` AS `disease`,`d`.`kind` AS `kind`,`d`.`risk` AS `risk`,count(`s`.`id`) AS `symptom_count`,group_concat(`s`.`text` order by `s`.`step_no` ASC separator ' · ') AS `symptom_names`,(select count(0) from `disease_steps` `st` where ((`st`.`disease_id` = `d`.`id`) and (`st`.`kind` = 'treat'))) AS `treat_steps`,(select count(0) from `disease_steps` `st` where ((`st`.`disease_id` = `d`.`id`) and (`st`.`kind` = 'prevent'))) AS `prevent_steps` from (`diseases` `d` left join `disease_steps` `s` on(((`s`.`disease_id` = `d`.`id`) and (`s`.`kind` = 'symptom')))) group by `d`.`id`,`d`.`code`,`d`.`name`,`d`.`kind`,`d`.`risk` */;
 /*!50001 SET character_set_client      = @saved_cs_client */;
 /*!50001 SET character_set_results     = @saved_cs_results */;
 /*!50001 SET collation_connection      = @saved_col_connection */;
@@ -2022,7 +1848,7 @@ USE `moukhamar_db`;
 /*!50001 SET collation_connection      = utf8mb4_0900_ai_ci */;
 /*!50001 CREATE ALGORITHM=UNDEFINED */
 /*!50013 DEFINER=`root`@`localhost` SQL SECURITY DEFINER */
-/*!50001 VIEW `v_farm_summary` AS select `f`.`id` AS `farm_id`,`f`.`owner_id` AS `owner_id`,`f`.`name` AS `farm_name`,`f`.`status` AS `status`,`f`.`farm_type` AS `farm_type`,`f`.`established_on` AS `established_on`,`f`.`lat` AS `lat`,`f`.`lng` AS `lng`,`up`.`name` AS `upazila`,`di`.`name` AS `district`,count(`h`.`id`) AS `hive_count`,cast(sum((`h`.`state` = 'সবল')) as signed) AS `strong_count`,cast(sum((`h`.`state` = 'দুর্বল')) as signed) AS `weak_count`,cast(sum((`h`.`state` = 'রানীহীন')) as signed) AS `queenless_count`,cast(ifnull(sum(`h`.`filled`),0) as signed) AS `filled_frames`,(select ifnull(sum(`hh`.`kg`),0) from (`harvests` `hh` join `hives` `h2` on((`h2`.`id` = `hh`.`hive_id`))) where (`h2`.`farm_id` = `f`.`id`)) AS `total_honey_kg`,(select group_concat(`fl`.`name` order by `fl`.`name` ASC separator ', ') from (`farm_flora` `ff` join `flora` `fl` on((`fl`.`id` = `ff`.`flora_id`))) where (`ff`.`farm_id` = `f`.`id`)) AS `flora` from (((`farms` `f` join `upazilas` `up` on((`up`.`id` = `f`.`upazila_id`))) join `districts` `di` on((`di`.`id` = `up`.`district_id`))) left join `hives` `h` on((`h`.`farm_id` = `f`.`id`))) group by `f`.`id`,`f`.`owner_id`,`f`.`name`,`f`.`status`,`f`.`farm_type`,`f`.`established_on`,`f`.`lat`,`f`.`lng`,`up`.`name`,`di`.`name` */;
+/*!50001 VIEW `v_farm_summary` AS select `f`.`id` AS `farm_id`,`f`.`owner_id` AS `owner_id`,`f`.`name` AS `farm_name`,`f`.`status` AS `status`,`f`.`farm_type` AS `farm_type`,`f`.`established_on` AS `established_on`,`f`.`lat` AS `lat`,`f`.`lng` AS `lng`,`up`.`name` AS `upazila`,`di`.`name` AS `district`,count(`h`.`id`) AS `hive_count`,cast(sum((`h`.`state` = 'সবল')) as signed) AS `strong_count`,cast(sum((`h`.`state` = 'দুর্বল')) as signed) AS `weak_count`,cast(sum((`h`.`state` = 'রানীহীন')) as signed) AS `queenless_count`,cast(ifnull(sum(`h`.`filled`),0) as signed) AS `filled_frames`,(select ifnull(sum(`hh`.`kg`),0) from (`harvests` `hh` join `hives` `h2` on((`h2`.`id` = `hh`.`hive_id`))) where (`h2`.`farm_id` = `f`.`id`)) AS `total_honey_kg`,(select group_concat(distinct `fl`.`name` order by `fl`.`name` ASC separator ', ') from ((`harvests` `hh` join `hives` `h2` on((`h2`.`id` = `hh`.`hive_id`))) join `flora` `fl` on((`fl`.`id` = `hh`.`flora_id`))) where (`h2`.`farm_id` = `f`.`id`)) AS `flora` from (((`farms` `f` join `upazilas` `up` on((`up`.`id` = `f`.`upazila_id`))) join `districts` `di` on((`di`.`id` = `up`.`district_id`))) left join `hives` `h` on((`h`.`farm_id` = `f`.`id`))) group by `f`.`id`,`f`.`owner_id`,`f`.`name`,`f`.`status`,`f`.`farm_type`,`f`.`established_on`,`f`.`lat`,`f`.`lng`,`up`.`name`,`di`.`name` */;
 /*!50001 SET character_set_client      = @saved_cs_client */;
 /*!50001 SET character_set_results     = @saved_cs_results */;
 /*!50001 SET collation_connection      = @saved_col_connection */;
@@ -2048,7 +1874,7 @@ USE `moukhamar_db`;
 /*!50001 SET collation_connection      = utf8mb4_0900_ai_ci */;
 /*!50001 CREATE ALGORITHM=UNDEFINED */
 /*!50013 DEFINER=`root`@`localhost` SQL SECURITY DEFINER */
-/*!50001 VIEW `v_farmer_directory` AS select `us`.`id` AS `user_id`,`us`.`name` AS `name`,`us`.`phone` AS `phone`,`us`.`created_at` AS `created_at`,ifnull(nullif(`fp`.`farm_name`,''),concat(`us`.`name`,'-এর খামার')) AS `farm_name`,ifnull(`fp`.`farm_type`,'স্থায়ী') AS `farm_type`,ifnull(`fp`.`experience_years`,0) AS `experience_years`,ifnull(`fp`.`rating`,0) AS `rating`,`up`.`name` AS `upazila`,`di`.`name` AS `district`,coalesce((select `f`.`lat` from `farms` `f` where ((`f`.`owner_id` = `us`.`id`) and (`f`.`lat` is not null)) order by `f`.`id` limit 1),`di`.`lat`) AS `lat`,coalesce((select `f`.`lng` from `farms` `f` where ((`f`.`owner_id` = `us`.`id`) and (`f`.`lng` is not null)) order by `f`.`id` limit 1),`di`.`lng`) AS `lng`,(select count(0) from `farms` `f` where (`f`.`owner_id` = `us`.`id`)) AS `farm_count`,(select count(0) from (`hives` `h` join `farms` `f` on((`f`.`id` = `h`.`farm_id`))) where (`f`.`owner_id` = `us`.`id`)) AS `hive_count`,(select count(0) from (`hives` `h` join `farms` `f` on((`f`.`id` = `h`.`farm_id`))) where ((`f`.`owner_id` = `us`.`id`) and (`h`.`state` <> 'রানীহীন'))) AS `active_hives`,(select ifnull(sum(`hh`.`kg`),0) from ((`harvests` `hh` join `hives` `h` on((`h`.`id` = `hh`.`hive_id`))) join `farms` `f` on((`f`.`id` = `h`.`farm_id`))) where (`f`.`owner_id` = `us`.`id`)) AS `total_honey_kg`,(select group_concat(distinct `fl`.`name` order by `fl`.`name` ASC separator ', ') from ((`farm_flora` `ff` join `flora` `fl` on((`fl`.`id` = `ff`.`flora_id`))) join `farms` `f` on((`f`.`id` = `ff`.`farm_id`))) where (`f`.`owner_id` = `us`.`id`)) AS `flora` from (((`users` `us` left join `farmer_profiles` `fp` on((`fp`.`user_id` = `us`.`id`))) left join `upazilas` `up` on((`up`.`id` = `us`.`upazila_id`))) left join `districts` `di` on((`di`.`id` = `up`.`district_id`))) where ((`us`.`role` = 'farmer') and (`us`.`is_active` = 1)) */;
+/*!50001 VIEW `v_farmer_directory` AS select `us`.`id` AS `user_id`,`us`.`name` AS `name`,`us`.`phone` AS `phone`,`us`.`created_at` AS `created_at`,ifnull(nullif(`us`.`farm_name`,''),concat(`us`.`name`,'-এর খামার')) AS `farm_name`,ifnull(nullif(`us`.`farm_type`,''),'স্থায়ী') AS `farm_type`,ifnull(`us`.`experience_years`,0) AS `experience_years`,ifnull(`us`.`rating`,0) AS `rating`,`up`.`name` AS `upazila`,`di`.`name` AS `district`,coalesce((select `f`.`lat` from `farms` `f` where ((`f`.`owner_id` = `us`.`id`) and (`f`.`lat` is not null)) order by `f`.`id` limit 1),`di`.`lat`) AS `lat`,coalesce((select `f`.`lng` from `farms` `f` where ((`f`.`owner_id` = `us`.`id`) and (`f`.`lng` is not null)) order by `f`.`id` limit 1),`di`.`lng`) AS `lng`,(select count(0) from `farms` `f` where (`f`.`owner_id` = `us`.`id`)) AS `farm_count`,(select count(0) from (`hives` `h` join `farms` `f` on((`f`.`id` = `h`.`farm_id`))) where (`f`.`owner_id` = `us`.`id`)) AS `hive_count`,(select count(0) from (`hives` `h` join `farms` `f` on((`f`.`id` = `h`.`farm_id`))) where ((`f`.`owner_id` = `us`.`id`) and (`h`.`state` <> 'রানীহীন'))) AS `active_hives`,(select ifnull(sum(`hh`.`kg`),0) from ((`harvests` `hh` join `hives` `h` on((`h`.`id` = `hh`.`hive_id`))) join `farms` `f` on((`f`.`id` = `h`.`farm_id`))) where (`f`.`owner_id` = `us`.`id`)) AS `total_honey_kg`,(select group_concat(distinct `fl`.`name` order by `fl`.`name` ASC separator ', ') from (((`harvests` `hh` join `hives` `h` on((`h`.`id` = `hh`.`hive_id`))) join `farms` `f` on((`f`.`id` = `h`.`farm_id`))) join `flora` `fl` on((`fl`.`id` = `hh`.`flora_id`))) where (`f`.`owner_id` = `us`.`id`)) AS `flora` from ((`users` `us` left join `upazilas` `up` on((`up`.`id` = `us`.`upazila_id`))) left join `districts` `di` on((`di`.`id` = `up`.`district_id`))) where ((`us`.`role` = 'farmer') and (`us`.`is_active` = 1)) */;
 /*!50001 SET character_set_client      = @saved_cs_client */;
 /*!50001 SET character_set_results     = @saved_cs_results */;
 /*!50001 SET collation_connection      = @saved_col_connection */;
@@ -2061,7 +1887,7 @@ USE `moukhamar_db`;
 /*!50001 SET collation_connection      = utf8mb4_0900_ai_ci */;
 /*!50001 CREATE ALGORITHM=UNDEFINED */
 /*!50013 DEFINER=`root`@`localhost` SQL SECURITY DEFINER */
-/*!50001 VIEW `v_hive_status` AS select `h`.`id` AS `hive_id`,`h`.`code` AS `code`,`h`.`farm_id` AS `farm_id`,`f`.`name` AS `farm_name`,`f`.`owner_id` AS `owner_id`,`bs`.`name` AS `species`,`h`.`frames` AS `frames`,`h`.`filled` AS `filled`,`h`.`state` AS `state`,if((`q`.`id` is null),'নেই','আছে') AS `queen`,ifnull(timestampdiff(YEAR,`q`.`installed_on`,curdate()),0) AS `queen_age`,`q`.`source` AS `queen_source`,`q`.`color_mark` AS `queen_color`,`q`.`installed_on` AS `queen_installed_on`,`li`.`last_inspection` AS `last_inspection`,(to_days(curdate()) - to_days(`li`.`last_inspection`)) AS `days_since_inspection`,(case when (`li`.`last_inspection` is null) then 1 when ((to_days(curdate()) - to_days(`li`.`last_inspection`)) > 14) then 1 else 0 end) AS `inspection_overdue`,ifnull(`hv`.`total_kg`,0) AS `total_honey_kg`,`hv`.`last_harvest` AS `last_harvest` from (((((`hives` `h` join `farms` `f` on((`f`.`id` = `h`.`farm_id`))) join `bee_species` `bs` on((`bs`.`id` = `h`.`species_id`))) left join `queens` `q` on(((`q`.`hive_id` = `h`.`id`) and (`q`.`removed_on` is null)))) left join (select `inspections`.`hive_id` AS `hive_id`,max(`inspections`.`inspect_date`) AS `last_inspection` from `inspections` group by `inspections`.`hive_id`) `li` on((`li`.`hive_id` = `h`.`id`))) left join (select `harvests`.`hive_id` AS `hive_id`,sum(`harvests`.`kg`) AS `total_kg`,max(`harvests`.`harvest_date`) AS `last_harvest` from `harvests` group by `harvests`.`hive_id`) `hv` on((`hv`.`hive_id` = `h`.`id`))) */;
+/*!50001 VIEW `v_hive_status` AS select `h`.`id` AS `hive_id`,`h`.`code` AS `code`,`h`.`farm_id` AS `farm_id`,`f`.`name` AS `farm_name`,`f`.`owner_id` AS `owner_id`,`h`.`species` AS `species`,`h`.`frames` AS `frames`,`h`.`filled` AS `filled`,`h`.`state` AS `state`,if((`q`.`id` is null),'নেই','আছে') AS `queen`,ifnull(timestampdiff(YEAR,`q`.`installed_on`,curdate()),0) AS `queen_age`,`q`.`source` AS `queen_source`,`q`.`color_mark` AS `queen_color`,`q`.`installed_on` AS `queen_installed_on`,`li`.`last_inspection` AS `last_inspection`,(to_days(curdate()) - to_days(`li`.`last_inspection`)) AS `days_since_inspection`,(case when (`li`.`last_inspection` is null) then 1 when ((to_days(curdate()) - to_days(`li`.`last_inspection`)) > 14) then 1 else 0 end) AS `inspection_overdue`,ifnull(`hv`.`total_kg`,0) AS `total_honey_kg`,`hv`.`last_harvest` AS `last_harvest` from ((((`hives` `h` join `farms` `f` on((`f`.`id` = `h`.`farm_id`))) left join `queens` `q` on(((`q`.`hive_id` = `h`.`id`) and (`q`.`removed_on` is null)))) left join (select `inspections`.`hive_id` AS `hive_id`,max(`inspections`.`inspect_date`) AS `last_inspection` from `inspections` group by `inspections`.`hive_id`) `li` on((`li`.`hive_id` = `h`.`id`))) left join (select `harvests`.`hive_id` AS `hive_id`,sum(`harvests`.`kg`) AS `total_kg`,max(`harvests`.`harvest_date`) AS `last_harvest` from `harvests` group by `harvests`.`hive_id`) `hv` on((`hv`.`hive_id` = `h`.`id`))) */;
 /*!50001 SET character_set_client      = @saved_cs_client */;
 /*!50001 SET character_set_results     = @saved_cs_results */;
 /*!50001 SET collation_connection      = @saved_col_connection */;
@@ -2074,7 +1900,7 @@ USE `moukhamar_db`;
 /*!50001 SET collation_connection      = utf8mb4_0900_ai_ci */;
 /*!50001 CREATE ALGORITHM=UNDEFINED */
 /*!50013 DEFINER=`root`@`localhost` SQL SECURITY DEFINER */
-/*!50001 VIEW `v_monthly_honey` AS select `f`.`owner_id` AS `owner_id`,year(`hh`.`harvest_date`) AS `yr`,month(`hh`.`harvest_date`) AS `mn`,`mo`.`name_bn` AS `month_name`,count(0) AS `harvest_count`,count(distinct `hh`.`hive_id`) AS `hive_count`,sum(`hh`.`kg`) AS `total_kg`,round(avg(`hh`.`kg`),2) AS `avg_kg`,round(avg(`hh`.`moisture`),1) AS `avg_moisture` from (((`harvests` `hh` join `hives` `h` on((`h`.`id` = `hh`.`hive_id`))) join `farms` `f` on((`f`.`id` = `h`.`farm_id`))) join `months` `mo` on((`mo`.`month_no` = month(`hh`.`harvest_date`)))) group by `f`.`owner_id`,year(`hh`.`harvest_date`),month(`hh`.`harvest_date`),`mo`.`name_bn` */;
+/*!50001 VIEW `v_monthly_honey` AS select `f`.`owner_id` AS `owner_id`,year(`hh`.`harvest_date`) AS `yr`,month(`hh`.`harvest_date`) AS `mn`,any_value(elt(month(`hh`.`harvest_date`),'জানুয়ারি','ফেব্রুয়ারি','মার্চ','এপ্রিল','মে','জুন','জুলাই','আগস্ট','সেপ্টেম্বর','অক্টোবর','নভেম্বর','ডিসেম্বর')) AS `month_name`,count(0) AS `harvest_count`,count(distinct `hh`.`hive_id`) AS `hive_count`,sum(`hh`.`kg`) AS `total_kg`,round(avg(`hh`.`kg`),2) AS `avg_kg`,round(avg(`hh`.`moisture`),1) AS `avg_moisture` from ((`harvests` `hh` join `hives` `h` on((`h`.`id` = `hh`.`hive_id`))) join `farms` `f` on((`f`.`id` = `h`.`farm_id`))) group by `f`.`owner_id`,year(`hh`.`harvest_date`),month(`hh`.`harvest_date`) */;
 /*!50001 SET character_set_client      = @saved_cs_client */;
 /*!50001 SET character_set_results     = @saved_cs_results */;
 /*!50001 SET collation_connection      = @saved_col_connection */;

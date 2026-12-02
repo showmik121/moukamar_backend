@@ -1,9 +1,10 @@
 from rest_framework import serializers
 
 from apps.locations.utils import resolve_upazila
-from apps.reference.models import Crop
 
 from .models import Notification, SprayAlert
+
+CROP_MAX = SprayAlert._meta.get_field('crop').max_length
 
 
 class NotificationSerializer(serializers.ModelSerializer):
@@ -15,8 +16,9 @@ class NotificationSerializer(serializers.ModelSerializer):
 class SprayAlertSerializer(serializers.ModelSerializer):
     """কৃষকের স্প্রে নোটিশ।
 
-    frontend জেলা, উপজেলা আর ফসলের নাম পাঠায় — এখানে সেগুলো
-    locations ও crops টেবিলের সারিতে রূপান্তর হয়।
+    frontend জেলা, উপজেলা আর ফসলের নাম পাঠায় — জেলা-উপজেলা এখানে
+    locations টেবিলের সারিতে রূপান্তর হয়। ফসলের নাম সরাসরি লেখা হয়
+    (আগে crops টেবিলে get_or_create হতো)।
     """
 
     district = serializers.CharField(write_only=True, required=False, allow_blank=True, default='')
@@ -25,7 +27,7 @@ class SprayAlertSerializer(serializers.ModelSerializer):
 
     upazila_name = serializers.CharField(source='upazila.name', read_only=True)
     district_name = serializers.CharField(source='upazila.district.name', read_only=True)
-    crop_name = serializers.CharField(source='crop.name', read_only=True)
+    crop_name = serializers.CharField(source='crop', read_only=True)
     cropper_name = serializers.CharField(source='cropper.name', read_only=True)
 
     class Meta:
@@ -44,5 +46,7 @@ class SprayAlertSerializer(serializers.ModelSerializer):
         crop_name = (data.pop('crop', '') or '').strip()
         if not crop_name:
             raise serializers.ValidationError({'crop': 'কোন ফসলে স্প্রে হবে লিখুন'})
-        data['crop'] = Crop.objects.get_or_create(name=crop_name)[0]
+        if len(crop_name) > CROP_MAX:
+            raise serializers.ValidationError({'crop': f'ফসলের নাম {CROP_MAX} অক্ষরের মধ্যে লিখুন'})
+        data['crop'] = crop_name
         return data
