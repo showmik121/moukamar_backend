@@ -1,13 +1,4 @@
--- =====================================================================
--- ১০ — seed ডাটা (জেলা, উপজেলা, রোগ, ফুল)
--- এই ফাইলটা হাতে লেখা নয় — frontend-এর data.js ও bd-locations.js থেকে
--- sql/gen_seed.js দিয়ে তৈরি। ডাটা বদলালে আবার তৈরি করতে হবে।
---
--- নতুন (খালি) ডাটাবেজে সব migration-এর পরে একবার চলে
--- (deploy/bootstrap.py seed-reference, diseases খালি থাকলে)।
---
--- চালান:  .\db.ps1 -File sql\10_seed.sql
--- =====================================================================
+-- ১০ — seed ডাটা (জেলা, উপজেলা, রোগ, ফুল), sql/gen_seed.js দিয়ে তৈরি | চালান: .\db.ps1 -File sql\10_seed.sql
 
 SET NAMES utf8mb4;
 START TRANSACTION;
@@ -585,11 +576,7 @@ INSERT INTO upazilas (district_id, name) VALUES
   ((SELECT id FROM districts WHERE name = 'শেরপুর'), 'সদর')
 ON DUPLICATE KEY UPDATE name = VALUES(name);
 
--- মৌমাছির প্রজাতি (hives.species) আর ফসল (spray_alerts.crop,
--- users.main_crop) এখন সাধারণ লেখা — আলাদা টেবিল নেই, তাই এখানে
--- ঢোকানোর কিছু নেই। আগের তালিকা ছিল:
---   প্রজাতি: Apis mellifera, Apis cerana, Apis dorsata, Apis florea
---   ফসল:    সরিষা, ধান, গম, ভুট্টা, আলু, লিচু, আম, সবজি, তিল, কালোজিরা, ধনিয়া
+-- মৌমাছির প্রজাতি আর ফসল এখন সাধারণ লেখা, আলাদা টেবিল নেই
 
 -- ৩. রোগ ও শত্রু — 8টি
 INSERT INTO diseases (code, name, kind, risk, cause, spread) VALUES
@@ -604,9 +591,6 @@ INSERT INTO diseases (code, name, kind, risk, cause, spread) VALUES
 ON DUPLICATE KEY UPDATE name = VALUES(name), kind = VALUES(kind), risk = VALUES(risk);
 
 -- ৪. রোগের ধাপ — 67টি (এর মধ্যে লক্ষণ 19টি)
---    kind = 'symptom' → ছোট লক্ষণের নাম (আগে symptoms + disease_symptoms
---                       টেবিলে ছিল); এক লক্ষণ কয়েক রোগে থাকলে লেখা হুবহু এক
---    kind = 'sign' / 'prevent' / 'treat' → লক্ষণের বর্ণনা, প্রতিরোধ, চিকিৎসা
 INSERT INTO disease_steps (disease_id, kind, step_no, text) VALUES
   ((SELECT id FROM diseases WHERE code = 'varroa'), 'symptom', 1, 'ডানা কোঁকড়ানো'),
   ((SELECT id FROM diseases WHERE code = 'varroa'), 'symptom', 2, 'গায়ে লাল ফোঁটা'),
@@ -678,7 +662,6 @@ INSERT INTO disease_steps (disease_id, kind, step_no, text) VALUES
 ON DUPLICATE KEY UPDATE text = VALUES(text);
 
 -- ৫. ফুল — 7টি, কোন মাস থেকে কোন মাস ফোটে সহ
---    from > to হলে বছর পেরিয়ে যায় (১২ → ২ = ডিসেম্বর, জানুয়ারি, ফেব্রুয়ারি)
 INSERT INTO flora (name, where_found, is_dearth, bloom_from, bloom_to) VALUES
   ('সরিষা', 'সিরাজগঞ্জ, পাবনা, টাঙ্গাইল', 0, 12, 2),
   ('কালোজিরা', 'ফরিদপুর, মাদারীপুর', 0, 1, 3),

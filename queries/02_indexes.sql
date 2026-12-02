@@ -1,18 +1,4 @@
--- =====================================================================
--- ০২ — INDEX ও EXPLAIN
---
--- চালান:  .\db.ps1 -File queries\02_indexes.sql
---
--- EXPLAIN পড়ার নিয়ম:
---   type = ALL    → পুরো টেবিল পড়ছে (সবচেয়ে খারাপ)
---   type = ref    → index দিয়ে সারি খুঁজছে (ভালো)
---   type = const  → একটাই সারি, সরাসরি (সেরা)
---   key           → কোন index ব্যবহার হচ্ছে
---   rows          → কত সারি পড়তে হবে বলে MySQL ভাবছে
---   Extra "Using index" → উত্তরের সব কলাম index-এই আছে, টেবিল
---                         পড়তেই হচ্ছে না (covering index)
---   Extra "Using filesort" → ORDER BY-র জন্য আলাদা করে সাজাতে হচ্ছে
--- =====================================================================
+-- ০২ — INDEX ও EXPLAIN (type ALL খারাপ, ref ভালো, const সেরা) | চালান: .\db.ps1 -File queries\02_indexes.sql
 
 SELECT '===== ১. আমাদের টেবিলের index তালিকা =====' AS ধাপ;
 
@@ -30,8 +16,7 @@ SELECT TABLE_NAME                                      AS `টেবিল`,
 
 
 SELECT '===== ২. FULLTEXT বনাম LIKE =====' AS ধাপ;
--- লক্ষণের নাম এখন disease_steps-এর সারি (kind = 'symptom') — আলাদা
--- symptoms টেবিল নেই। তাই একই ft_disease_step_text index লক্ষণও খোঁজে।
+-- লক্ষণও disease_steps-এর সারি, তাই ft_disease_step_text লক্ষণও খোঁজে
 
 -- LIKE '%...%' — শুরুতে % থাকায় index কাজে আসে না, পুরো টেবিল পড়তে হয়
 EXPLAIN SELECT disease_id, text FROM disease_steps WHERE text LIKE '%ডানা%';
@@ -71,16 +56,12 @@ EXPLAIN SELECT id, name FROM users IGNORE INDEX (ix_user_role_upazila_active)
 
 SELECT '===== ৪. covering index — বাক্সপ্রতি মোট মধু =====' AS ধাপ;
 
--- hive_id আর kg দুটোই ix_harvest_hive_kg-এর ভেতরে, তাই Extra-তে
--- "Using index" আসা উচিত — টেবিলের সারি একবারও পড়তে হয় না
+-- hive_id আর kg দুটোই index-এ, তাই Extra-তে 'Using index' আসবে
 EXPLAIN SELECT hive_id, SUM(kg) FROM harvests GROUP BY hive_id;
 
 
 SELECT '===== ৫. ছোট টেবিলে EXPLAIN বিভ্রান্ত করে =====' AS ধাপ;
--- আমাদের টেবিলে এখন মাত্র কয়েকটা সারি। এত ছোট টেবিলে index দিয়ে
--- খোঁজার চেয়ে পুরোটা পড়াই সস্তা, তাই MySQL ইচ্ছে করেই type = ALL
--- বেছে নেয় — index খারাপ বলে নয়।
--- আসল পার্থক্য দেখতে নিচে ৫০,০০০ সারির একটা টেবিল বানানো হচ্ছে।
+-- ছোট টেবিলে MySQL পুরোটা পড়াই সস্তা ভাবে (type ALL), তাই নিচে ৫০,০০০ সারির টেবিল
 SELECT (SELECT COUNT(*) FROM users)    AS `ব্যবহারকারী`,
        (SELECT COUNT(*) FROM harvests) AS `মধু সংগ্রহ`,
        (SELECT COUNT(*) FROM upazilas) AS `উপজেলা`;
@@ -97,8 +78,7 @@ CREATE TABLE demo_index_test (
     kg           DECIMAL(7,2) NOT NULL
 ) ENGINE = InnoDB;
 
--- recursive CTE দিয়ে সারি বানানো — কোনো লুপ বা স্ক্রিপ্ট ছাড়াই
--- (ডিফল্ট সীমা ১০০০, তাই আগে বাড়িয়ে নিতে হয়)
+-- recursive CTE দিয়ে সারি বানানো (ডিফল্ট সীমা ১০০০, তাই আগে বাড়ানো)
 SET SESSION cte_max_recursion_depth = 100000;
 
 INSERT INTO demo_index_test (hive_no, harvest_date, kg)

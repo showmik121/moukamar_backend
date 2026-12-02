@@ -1,19 +1,4 @@
--- =====================================================================
--- ০৪ — FUNCTION ও PROCEDURE
---
--- চালান:  .\db.ps1 -Force -File queries\04_routines.sql
---
--- -Force লাগে, কারণ ৬ নম্বর ধাপে ইচ্ছে করে ভুল ডাটা পাঠানো হয় —
--- procedure সেগুলো SIGNAL দিয়ে আটকায় কিনা সেটাই দেখার জিনিস।
---
--- ফাইলের শেষে সব পরীক্ষার সারি মুছে দেওয়া হয়, তাই বারবার চালানো যায়।
---
--- খেয়াল রাখুন: এখানে ROLLBACK দিয়ে সব ফেরানো যায় না। কারণ
--- sp_move_hive, sp_new_queen ইত্যাদি নিজেরাই START TRANSACTION ...
--- COMMIT চালায়, আর MySQL-এ transaction-এর ভেতরে transaction হয় না —
--- ভেতরের START TRANSACTION বাইরের টাকে COMMIT করে দেয়। তাই পরিষ্কার
--- করতে হাতে DELETE করা হয়েছে (নিচে ১০ নম্বর ধাপ)।
--- =====================================================================
+-- ০৪ — FUNCTION ও PROCEDURE (শেষে পরীক্ষার সারি মুছে দেয়) | চালান: .\db.ps1 -Force -File queries\04_routines.sql
 
 -- পরে পরিষ্কার করার জন্য শুরুর সময় ধরে রাখা
 SET @t0 = NOW();
@@ -42,6 +27,12 @@ SELECT h.code                            AS বাক্স,
   FROM hives h
  ORDER BY fn_hive_health_score(h.id) DESC;
 
+SELECT '-- খামারের সব বাক্স মিলিয়ে মধু (fn_farm_honey_total) --' AS নোট;
+SELECT f.name                               AS খামার,
+       fn_kg_bn(fn_farm_honey_total(f.id))  AS `মোট মধু`
+  FROM farms f
+ ORDER BY fn_farm_honey_total(f.id) DESC;
+
 
 SELECT '===== ৩. FUNCTION — WHERE ও ORDER BY-তেও চলে =====' AS ধাপ;
 SELECT code AS বাক্স, fn_hive_health_score(id) AS নম্বর
@@ -60,8 +51,7 @@ SELECT fn_bn_digits('MK-014') AS `কোড`,
        fn_kg_bn(1234.5) AS `পরিমাণ`;
 
 SELECT '-- ফুলের ক্যালেন্ডারে কোন মাসে ফুল কম --' AS নোট;
--- months টেবিল আর নেই — ১ থেকে ১২ সংখ্যাগুলো recursive CTE দিয়ে বানিয়ে
--- নেওয়া, নাম ELT দিয়ে
+-- ১–১২ মাস recursive CTE দিয়ে, নাম ELT দিয়ে
 WITH RECURSIVE m (n) AS (
     SELECT 1
     UNION ALL
@@ -111,11 +101,7 @@ CALL sp_add_harvest('MK-999', CURDATE(), 5.00, 18.0, 'সরিষা', NULL, @h
 
 
 SELECT '===== ৭. sp_notify_overdue_inspections — CURSOR =====' AS ধাপ;
--- সারি ধরে ধরে কাজ করতে CURSOR লাগে। v_overdue_hives ভিউয়ের প্রতিটা
--- সারির জন্য মালিককে একটা করে সতর্কতা লেখা হয়।
---
--- এই ধাপটা ৮ নম্বরের আগে রাখতে হয়েছে: ৮ নম্বরে MK-003-এর আজকের
--- পরিদর্শন লেখা হয়, তখন আর কোনো বাক্সের পরিদর্শন বাকি থাকে না।
+-- CURSOR দিয়ে v_overdue_hives-এর প্রতিটা সারিতে একটা করে সতর্কতা (৮ নম্বরের আগে চালাতে হয়)
 SELECT code AS বাক্স, farm_name AS খামার, days_since_inspection AS `কত দিন`
   FROM v_overdue_hives;
 
@@ -129,8 +115,7 @@ SELECT title AS শিরোনাম, body AS বিবরণ
 
 
 SELECT '===== ৮. sp_record_inspection — লুপ ও SAVEPOINT =====' AS ধাপ;
--- তিনটে রোগের কোড পাঠানো হচ্ছে, কিন্তু 'ভুলকোড' বলে কিছু নেই।
--- SAVEPOINT-এর কারণে শুধু ওটা বাদ যাবে, পরিদর্শন টিকে থাকবে।
+-- 'ভুলকোড' বলে রোগ নেই — SAVEPOINT-এ শুধু ওটা বাদ যায়, পরিদর্শন থাকে
 CALL sp_record_inspection('MK-003', CURDATE(), 3, 'দুর্বল', 1, 0,
                           'varroa,ভুলকোড,waxmoth',
                           (SELECT id FROM users WHERE phone = '01712345678'),
@@ -182,8 +167,7 @@ CALL sp_move_hive('MK-001', @farm2, (SELECT id FROM users WHERE phone = '0171234
 SELECT code AS বাক্স, farm_name AS `এখনকার খামার` FROM v_hive_status WHERE code = 'MK-001';
 
 SELECT '-- বাক্সের ইতিহাসে ঘটনা লেখা হয়েছে --' AS নোট;
--- দুটো সারি আসবে: procedure-এর লেখা 'move', আর hives বদলানোয়
--- trg_hive_after_update-এর লেখা 'edit' (নিরীক্ষার হিসাব, খামার আগে → পরে)
+-- দুটো সারি আসবে: procedure-এর 'move' আর trigger-এর 'edit'
 SELECT event_date AS তারিখ, kind AS ধরন, note AS বিবরণ
   FROM hive_events
  WHERE hive_id = (SELECT id FROM hives WHERE code = 'MK-001')
@@ -214,9 +198,7 @@ SELECT '===== ১১. procedure-এর ভেতরের কোড দেখা
 SHOW CREATE PROCEDURE sp_move_hive;
 
 
--- =====================================================================
 -- ১২. পরিষ্কার — পরীক্ষার সব সারি মুছে ফেলা
--- =====================================================================
 SELECT '===== ১২. পরিষ্কার করা হচ্ছে =====' AS ধাপ;
 
 DELETE FROM notifications WHERE created_at >= @t0;
@@ -235,8 +217,7 @@ UPDATE hives SET state = 'দুর্বল', filled = 2 WHERE code = 'MK-003';
 
 DELETE FROM farms WHERE name IN ('পরীক্ষা খামার ২', 'অন্যের খামার');
 
--- বাক্সের ইতিহাস সবার শেষে: উপরের মধু মোছা আর hives বদলানোতেও
--- নিরীক্ষার trigger hive_events-এ নতুন সারি লিখেছে — সেগুলোও যাবে
+-- বাক্সের ইতিহাস সবার শেষে মোছা, trigger-এর লেখা সারিগুলোও যায়
 DELETE FROM hive_events   WHERE created_at >= @t0;
 
 SELECT '===== শেষ — ডাটাবেজ আগের অবস্থায় =====' AS ধাপ;

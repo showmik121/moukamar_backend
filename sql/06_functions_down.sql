@@ -1,7 +1,4 @@
--- =====================================================================
--- ০৬ (উল্টো) — FUNCTION সরানো
--- fn_hive_health_score অন্য দুটো function ডাকে, তাই আগে ওটা।
--- =====================================================================
+-- ০৬ (উল্টো) — FUNCTION সরানো (fn_hive_health_score আগে, ও অন্য দুটো ডাকে)
 
 DROP FUNCTION IF EXISTS fn_hive_health_score;
 DROP FUNCTION IF EXISTS fn_kg_bn;

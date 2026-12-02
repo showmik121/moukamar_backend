@@ -1,32 +1,8 @@
--- =====================================================================
--- ০৭ — stored PROCEDURE
---
--- যে কাজগুলোতে কয়েকটা টেবিল একসাথে বদলাতে হয়, সেগুলো procedure-এ
--- রাখা হয়েছে। লাভ: পুরো কাজটা হয় সম্পূর্ণ হবে, নয় কিছুই হবে না
--- (transaction) — আর নিয়মটা ডাটাবেজেই থাকে, তাই অ্যাপ ছাড়া সরাসরি
--- SQL দিয়ে করলেও একই যাচাই হয়।
---
--- এখানে যা যা দেখানো হয়েছে:
---   • IN ও OUT প্যারামিটার
---   • START TRANSACTION / COMMIT / ROLLBACK
---   • DECLARE EXIT HANDLER FOR SQLEXCEPTION — ভুল হলে ROLLBACK
---   • SIGNAL SQLSTATE '45000' — নিজের ব্যবসার ভুলের বার্তা
---   • CURSOR + CONTINUE HANDLER FOR NOT FOUND — সারি ধরে ধরে কাজ
---   • WHILE লুপ দিয়ে কমা-দেওয়া তালিকা ভাঙা
---   • SAVEPOINT — আংশিক ROLLBACK
---
--- চালান:  .\db.ps1 -File sql\07_procedures.sql
--- দেখুন:  .\db.ps1 -File queries\04_routines.sql
--- =====================================================================
+-- ০৭ — stored PROCEDURE (৬টা) | দেখুন: queries\04_routines.sql
 
 DELIMITER $$
 
--- ---------------------------------------------------------------------
 -- ১. sp_move_hive — বাক্স অন্য খামারে সরানো
--- ---------------------------------------------------------------------
--- hive.html-এর "অন্য খামারে সরান" বোতামটা এই procedure ডাকে।
--- দুটো কাজ একসাথে: বাক্সের খামার বদল + ইতিহাসে ঘটনা লেখা।
--- মাঝপথে ভুল হলে EXIT HANDLER পুরোটা ROLLBACK করে দেয়।
 DROP PROCEDURE IF EXISTS sp_move_hive $$
 
 CREATE PROCEDURE sp_move_hive(
@@ -92,11 +68,7 @@ BEGIN
 END $$
 
 
--- ---------------------------------------------------------------------
 -- ২. sp_new_queen — নতুন রানী বসানো
--- ---------------------------------------------------------------------
--- আগের রানীকে "সরানো" চিহ্ন দিয়ে নতুন রানী বসায়। দুটো একসাথে না
--- হলে বাক্সে দুটো চলতি রানী থেকে যেত — তাই transaction।
 DROP PROCEDURE IF EXISTS sp_new_queen $$
 
 CREATE PROCEDURE sp_new_queen(
@@ -149,14 +121,7 @@ BEGIN
 END $$
 
 
--- ---------------------------------------------------------------------
 -- ৩. sp_record_inspection — পরিদর্শন লেখা, রোগসহ
--- ---------------------------------------------------------------------
--- রোগের কোডগুলো কমা দিয়ে একটা string-এ আসে ('varroa,waxmoth')।
--- WHILE লুপ দিয়ে ভেঙে inspection_diseases junction-এ বসানো হয়।
---
--- SAVEPOINT-এর ব্যবহার: কোনো রোগের কোড ভুল থাকলে পুরো পরিদর্শন
--- বাতিল করা ঠিক হবে না — শুধু ওই রোগটা বাদ যাবে।
 DROP PROCEDURE IF EXISTS sp_record_inspection $$
 
 CREATE PROCEDURE sp_record_inspection(
@@ -238,8 +203,7 @@ BEGIN
         END IF;
     END WHILE;
 
-    -- বাক্সের চলতি অবস্থা হালনাগাদ — শুধু এটাই সবচেয়ে নতুন পরিদর্শন হলে।
-    -- পুরনো তারিখের পরিদর্শন পরে লিখলে বাক্সের এখনকার অবস্থা মুছে যেত।
+    -- বাক্সের অবস্থা বদলায় শুধু এটাই সবচেয়ে নতুন পরিদর্শন হলে
     IF NOT EXISTS (SELECT 1 FROM inspections
                     WHERE hive_id = v_hive_id AND inspect_date > p_date) THEN
         UPDATE hives
@@ -256,14 +220,7 @@ BEGIN
 END $$
 
 
--- ---------------------------------------------------------------------
 -- ৪. sp_notify_overdue_inspections — CURSOR দিয়ে সতর্কতা পাঠানো
--- ---------------------------------------------------------------------
--- যেসব বাক্সের পরিদর্শন বাকি, প্রতিটার জন্য মালিককে একটা করে
--- notification। সারি ধরে ধরে কাজ করতে হয়, তাই CURSOR।
---
--- CONTINUE HANDLER FOR NOT FOUND — cursor-এর সারি শেষ হলে MySQL
--- "NOT FOUND" বলে; সেটাই লুপ থামার সংকেত।
 DROP PROCEDURE IF EXISTS sp_notify_overdue_inspections $$
 
 CREATE PROCEDURE sp_notify_overdue_inspections(
@@ -301,13 +258,11 @@ BEGIN
         VALUES (v_owner, 'inspection',
                 CONCAT('পরিদর্শন বাকি — ', v_code),
                 CONCAT(v_farm, ' খামারের ', v_code, ' বাক্স ',
-                       -- কখনো পরিদর্শন না হওয়া বাক্সে দিন NULL — আগে তখন পুরো
-                       -- body NULL হয়ে INSERT ভেঙে যেত
+                       -- কখনো পরিদর্শন না হওয়া বাক্সে দিন NULL, তাই IF দিয়ে আলাদা বার্তা
                        IF(v_days IS NULL OR v_days >= 999, 'কখনো পরিদর্শন হয়নি',
                           CONCAT(fn_bn_digits(v_days), ' দিন ধরে দেখা হয়নি')),
                        '। একবার দেখে নিন।'),
-                -- ref_id বসানো হয় যাতে sql/09_events.sql-এর রাতের event
-                -- বুঝতে পারে এই বাক্সের জন্য সদ্য সতর্কতা দেওয়া হয়েছে
+                -- ref_id দিয়ে রাতের event বোঝে এই বাক্সে সদ্য সতর্কতা গেছে
                 'hives', v_hive, 1, NOW());
 
         SET p_sent = p_sent + 1;
@@ -317,11 +272,7 @@ BEGIN
 END $$
 
 
--- ---------------------------------------------------------------------
 -- ৫. sp_season_report — OUT প্যারামিটার দিয়ে মৌসুমের হিসাব
--- ---------------------------------------------------------------------
--- একটা CALL-এ কয়েকটা সংখ্যা ফেরত দেয় — FUNCTION একটাই মান দিতে
--- পারে, procedure কয়েকটা OUT দিতে পারে। এটাই মূল পার্থক্য।
 DROP PROCEDURE IF EXISTS sp_season_report $$
 
 CREATE PROCEDURE sp_season_report(
@@ -361,11 +312,7 @@ BEGIN
 END $$
 
 
--- ---------------------------------------------------------------------
 -- ৬. sp_add_harvest — মধু সংগ্রহ লেখা
--- ---------------------------------------------------------------------
--- আর্দ্রতার সীমা CHECK constraint-এও আছে। এখানে আগে থেকে পরিষ্কার
--- বাংলা বার্তা দেওয়া হয়, যাতে ব্যবহারকারী বুঝতে পারেন কী ভুল হলো।
 DROP PROCEDURE IF EXISTS sp_add_harvest $$
 
 CREATE PROCEDURE sp_add_harvest(

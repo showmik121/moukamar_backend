@@ -1,18 +1,13 @@
--- =====================================================================
--- ০১ — ডাটাবেজ তৈরি
--- চালান:  .\db.ps1 -NoDb -File sql\01_create_database.sql
--- (এই একটাই ফাইল -NoDb দিয়ে চালাতে হয়, কারণ ডাটাবেজটাই তখন থাকে না)
--- =====================================================================
+-- ০১ — ডাটাবেজ তৈরি | চালান: .\db.ps1 -NoDb -File sql\01_create_database.sql
 
--- বাংলা লেখার জন্য utf8mb4 অপরিহার্য। utf8 (পুরনো) ৩ বাইট পর্যন্ত রাখে,
--- বাংলা যুক্তাক্ষর ও ইমোজিতে ৪ বাইট লাগে — তাই utf8mb4।
+-- utf8mb4 — বাংলা যুক্তাক্ষরে ৪ বাইট লাগে, পুরনো utf8 রাখে ৩ বাইট
 CREATE DATABASE IF NOT EXISTS moukhamar_db
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
 
 USE moukhamar_db;
 
--- EVENT scheduler চালু — sql/08_events.sql-এর রাতের কাজগুলোর জন্য লাগবে
+-- EVENT scheduler চালু — sql/09_events.sql-এর কাজের জন্য লাগে
 SET GLOBAL event_scheduler = ON;
 
 -- যাচাই

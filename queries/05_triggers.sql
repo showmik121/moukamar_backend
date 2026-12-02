@@ -1,14 +1,4 @@
--- =====================================================================
--- ০৫ — TRIGGER
---
--- চালান:  .\db.ps1 -Force -File queries\05_triggers.sql
---
--- -Force লাগে, কারণ ৪ নম্বর ধাপে ইচ্ছে করে ভুল ডাটা ঢোকানো হয় —
--- trigger সেগুলো আটকায় কিনা সেটাই দেখার জিনিস।
---
--- পুরো demo একটা transaction-এর ভেতরে, শেষে ROLLBACK — তাই বারবার
--- চালানো যায় আর ডাটাবেজে কিছু জমে না।
--- =====================================================================
+-- ০৫ — TRIGGER (পুরোটা একটা transaction-এ, শেষে ROLLBACK) | চালান: .\db.ps1 -Force -File queries\05_triggers.sql
 
 SELECT '===== ১. আমাদের ১০টা trigger =====' AS ধাপ;
 
@@ -20,8 +10,7 @@ SELECT EVENT_OBJECT_TABLE                            AS `টেবিল`,
  ORDER BY EVENT_OBJECT_TABLE, ACTION_TIMING;
 
 
--- নিরীক্ষার trigger জানতে পারে কে বদলাল — এই variable থেকে।
--- Django প্রতিটা request-এ এটা বসায় (apps/trust/middleware.py)।
+-- নিরীক্ষার trigger এই variable থেকে জানে কে বদলাল (Django বসায়: apps/trust/middleware.py)
 SET @app_user_id = (SELECT id FROM users WHERE phone = '01712345678');
 SELECT @app_user_id AS `এখন যে ব্যবহারকারী হিসেবে কাজ করছি`;
 
@@ -32,9 +21,7 @@ START TRANSACTION;
 
 
 SELECT '===== ২. স্প্রে নোটিশ → আপনা থেকে সবাইকে সতর্কতা =====' AS ধাপ;
--- এটাই frontend-এর alerts.html-এর "খবর পাঠান" বোতামের আসল কাজ।
--- শুধু একটা সারি ঢোকানো হচ্ছে — notifications নিজে থেকে তৈরি হবে।
--- (ফসল এখন সাধারণ লেখা — crop, আলাদা crops টেবিল নেই)
+-- alerts.html-এর "খবর পাঠান"-এর আসল কাজ: একটা সারি ঢোকালেই সতর্কতা নিজে তৈরি হয়
 
 SELECT COUNT(*) AS `আগে সতর্কতা` FROM notifications WHERE kind = 'spray';
 
@@ -54,8 +41,7 @@ SELECT u.name AS `কে পেল`, n.title AS শিরোনাম, n.body AS
  WHERE n.kind = 'spray'
  ORDER BY n.id DESC LIMIT 3;
 
--- লক্ষ করুন: Python-এ এই কাজের কোনো কোড আর নেই। শুধু SQL দিয়ে
--- নোটিশ ঢোকালেও খামারিরা জানতে পারেন — এটাই trigger-এর লাভ।
+-- Python-এ এই কাজের কোড নেই, শুধু SQL দিলেও খামারিরা জানতে পারেন
 
 
 SELECT '===== ৩. বেশি ঝুঁকির রোগ পেলে আপনা থেকে সতর্কতা =====' AS ধাপ;
@@ -110,13 +96,7 @@ SELECT '===== ৫. রানীহীন বাক্সে রানী বস�
 
 SELECT code AS বাক্স, state AS অবস্থা FROM hives WHERE code = 'MK-009';
 
--- আইডিটা আগে আলাদা করে নেওয়া হচ্ছে, তারপর VALUES দিয়ে INSERT।
--- কেন: `INSERT INTO queens ... SELECT ... FROM hives` লিখলে MySQL
--- ERROR 1442 দেয় — "Can't update table 'hives' in trigger because it
--- is already used by statement which invoked this trigger"। একটা
--- trigger সেই টেবিল বদলাতে পারে না যেটা তাকে ডাকা statement-টা
--- পড়ছে। এখানে trg_queen_after_insert hives বদলায়, তাই INSERT-এ
--- hives পড়া চলবে না।
+-- আইডি আগে আলাদা করে নেওয়া, নাহলে ERROR 1442 (trigger নিজের ডাকা টেবিল বদলাতে পারে না)
 SET @h9 = (SELECT id FROM hives WHERE code = 'MK-009');
 
 INSERT INTO queens (hive_id, source, color_mark, installed_on, removed_on, note)
@@ -125,17 +105,13 @@ VALUES (@h9, 'কৃষি অফিস', 'সবুজ', CURDATE(), NULL, '');
 SELECT code AS বাক্স, state AS `অবস্থা (trigger বদলে দিল)`
   FROM hives WHERE code = 'MK-009';
 
--- trigger-এর ভেতরের UPDATE-ও hives বদলেছে — তাই নিরীক্ষার trigger
--- (trg_hive_after_update) সেটাও ইতিহাসে লিখে রেখেছে। trigger থেকে
--- trigger — MySQL এটা চলতে দেয়।
+-- trigger-এর UPDATE-ও নিরীক্ষার trigger ইতিহাসে লিখেছে (trigger থেকে trigger)
 SELECT kind AS ধরন, note AS বিবরণ
   FROM hive_events WHERE id > @ev0 AND hive_id = @h9 ORDER BY id;
 
 
 SELECT '===== ৬. নিরীক্ষা — কে কখন কী বদলাল (hive_events) =====' AS ধাপ;
--- আলাদা audit_log টেবিল আর নেই। hives আর harvests-এর প্রতিটা বদল ও
--- মোছা trigger নিজেই বাক্সের ইতিহাসে লেখে — kind 'edit' বা 'delete',
--- note-এ শুধু যা বদলেছে, "আগে → পরে"।
+-- hives আর harvests-এর প্রতিটা বদল-মোছা trigger ইতিহাসে লেখে (kind 'edit' বা 'delete')
 
 -- বাক্সের অবস্থা বদল
 UPDATE hives SET state = 'দুর্বল', filled = 4 WHERE code = 'MK-002';
@@ -163,8 +139,7 @@ SELECT e.kind                               AS `ধরন`,
 
 
 SELECT '===== ৭. @app_user_id না থাকলে actor NULL =====' AS ধাপ;
--- কেউ অ্যাপ বাইপাস করে সরাসরি SQL চালালে variable ফাঁকা থাকে।
--- তখনও হিসাব থাকে, শুধু "কে" জানা যায় না — সেটাও একটা তথ্য।
+-- সরাসরি SQL চালালে variable ফাঁকা, তখন actor NULL কিন্তু হিসাব থাকে
 SET @app_user_id = NULL;
 
 UPDATE hives SET filled = 6 WHERE code = 'MK-002';
@@ -177,9 +152,7 @@ SELECT e.kind AS `ধরন`, e.note AS `বিবরণ`,
 
 
 SELECT '===== ৮. বাক্স মুছলেও তার ইতিহাস থাকে =====' AS ধাপ;
--- hive_events.hive_id-তে ON DELETE SET NULL: বাক্স গেলে পুরনো ঘটনাগুলো
--- মোছে না, শুধু hive_id ফাঁকা হয়। আর trigger একটা 'delete' সারি লেখে
--- — hive_id NULL দিয়েই, কারণ বাক্সটা আর নেই; কোড থাকে note-এ।
+-- বাক্স মুছলে পুরনো ঘটনা থাকে (hive_id NULL), trigger একটা 'delete' সারি লেখে
 SET @app_user_id = (SELECT id FROM users WHERE phone = '01712345678');
 SET @h2 = (SELECT id FROM hives WHERE code = 'MK-002');
 
@@ -199,15 +172,11 @@ SELECT '===== ৯. trigger-এর কোড দেখা =====' AS ধাপ;
 SHOW CREATE TRIGGER trg_spray_alert_fanout;
 
 
--- =====================================================================
 -- ১০. সব ফেরানো
--- =====================================================================
 ROLLBACK;
 
 SELECT '===== ১০. ROLLBACK — সব আগের মতো =====' AS ধাপ;
--- খেয়াল করুন: trigger-এর লেখা ইতিহাসের সারিগুলোও ফিরে গেছে।
--- trigger একই transaction-এর ভেতরে চলে, তাই মূল কাজ বাতিল হলে
--- তার হিসাবও বাতিল — ভুল হিসাব পড়ে থাকে না।
+-- trigger একই transaction-এ চলে, তাই ROLLBACK-এ তার লেখা ইতিহাসও ফিরে যায়
 SELECT (SELECT COUNT(*) FROM hive_events WHERE id > @ev0) AS `নতুন ইতিহাস (০ হবে)`,
        (SELECT COUNT(*) FROM hives)         AS `বাক্স`,
        (SELECT COUNT(*) FROM notifications) AS `সতর্কতা`,

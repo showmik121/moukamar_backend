@@ -1,9 +1,4 @@
--- =====================================================================
--- ০৪ (উল্টো) — সব FOREIGN KEY RESTRICT-এ ফেরানো
---
--- Django যে নাম (hash সহ) দিয়েছিল সেটা ফিরিয়ে আনা সম্ভব নয়, তাই
--- নিয়মটাই ডিফল্ট RESTRICT-এ ফেরানো হয় — Django নিজে যেমন বানায়।
--- =====================================================================
+-- ০৪ (উল্টো) — সব FOREIGN KEY আবার RESTRICT-এ ফেরানো
 
 CALL sp_set_fk_action('upazilas', 'district_id', 'districts', 'id', 'RESTRICT');
 CALL sp_set_fk_action('farms', 'owner_id', 'users', 'id', 'RESTRICT');

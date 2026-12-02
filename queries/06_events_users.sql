@@ -1,12 +1,4 @@
--- =====================================================================
--- ০৬ — EVENT, ব্যবহারকারী ও অনুমতি
---
--- চালান:  .\db.ps1 -File queries\06_events_users.sql
---
--- EVENT-এর demo-তে একটা সমস্যা আছে: ওগুলো রাতে বা মাসের ১ তারিখে চলে,
--- এখন চালিয়ে দেখা যায় না। তাই এখানে event-এর ভেতরের query টা হাতে
--- চালিয়ে দেখানো হয় — ফল একই।
--- =====================================================================
+-- ০৬ — EVENT, ডাটাবেজের ব্যবহারকারী ও অনুমতি | চালান: .\db.ps1 -File queries\06_events_users.sql
 
 SELECT '===== ১. scheduler চালু আছে কি =====' AS ধাপ;
 -- এটা বন্ধ থাকলে event লেখা থাকলেও কখনো চলবে না — প্রথমে এটাই দেখা
@@ -81,9 +73,7 @@ ROLLBACK;
 
 
 SELECT '===== ৪. ফুল কম মৌসুমের event-এর শর্ত =====' AS ধাপ;
--- ev_dearth_season_notice মাসের ১ তারিখে দেখে সামনের মাসে ফুল কম কিনা।
--- months টেবিল নেই — ১–১২ recursive CTE দিয়ে, নাম ELT দিয়ে (event-এর
--- ভেতরেও ঠিক এভাবেই নাম আসে)।
+-- ফুল কম মৌসুমের event-এর শর্ত: ১–১২ মাস recursive CTE দিয়ে, নাম ELT দিয়ে
 WITH RECURSIVE m (n) AS (
     SELECT 1
     UNION ALL
@@ -132,10 +122,7 @@ SHOW GRANTS FOR 'mk_role_owner';
 
 
 SELECT '===== ৭. অ্যাপ কোন স্তরে লিখতে পারে =====' AS ধাপ;
--- লেখার অনুমতি পুরো database-এর উপর একটা GRANT দিয়ে (moukhamar_db.*)।
--- আগে audit_log-কে বাদ দিতে টেবিল ধরে ধরে GRANT দিতে হতো; এখন
--- নিরীক্ষার হিসাব hive_events-এ, যেখানে অ্যাপ নিজেও লেখে — তাই বাদ
--- দেওয়ার কিছু নেই।
+-- অ্যাপের লেখার অনুমতি পুরো database-এ একটা GRANT দিয়ে (moukhamar_db.*)
 SELECT TABLE_SCHEMA   AS `ডাটাবেজ`,
        PRIVILEGE_TYPE AS `অনুমতি`
   FROM information_schema.SCHEMA_PRIVILEGES

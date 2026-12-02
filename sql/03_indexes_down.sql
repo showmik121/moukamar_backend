@@ -1,6 +1,4 @@
--- =====================================================================
 -- ০৩ (উল্টো) — index সরানো
--- =====================================================================
 
 DROP INDEX ft_disease_search ON diseases;
 DROP INDEX ft_disease_step_text ON disease_steps;

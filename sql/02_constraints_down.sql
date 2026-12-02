@@ -1,7 +1,4 @@
--- =====================================================================
--- ০২ (উল্টো) — CHECK constraint সরানো
--- migration পেছনে নিলে (migrate dbschema zero) এটা চলে।
--- =====================================================================
+-- ০২ (উল্টো) — CHECK constraint সরানো (migration পেছনে নিলে চলে)
 
 ALTER TABLE harvests DROP CHECK chk_harvest_moisture;
 ALTER TABLE harvests DROP CHECK chk_harvest_kg_positive;

@@ -1,7 +1,4 @@
--- =====================================================================
--- ০৭ (উল্টো) — PROCEDURE সরানো
--- sp_set_fk_action এখানে নেই — ওটা sql/04-এর, ওখানেই মুছবে।
--- =====================================================================
+-- ০৭ (উল্টো) — PROCEDURE সরানো (sp_set_fk_action মোছে sql/04)
 
 DROP PROCEDURE IF EXISTS sp_move_hive;
 DROP PROCEDURE IF EXISTS sp_new_queen;

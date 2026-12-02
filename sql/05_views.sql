@@ -1,36 +1,6 @@
--- =====================================================================
--- ০৫ — VIEW
---
--- ভিউ হলো সংরক্ষিত query — টেবিলের মতো ব্যবহার করা যায়, কিন্তু ডাটা
--- জমা থাকে না, প্রতিবার হিসেব হয়। এখানে সেই হিসেবগুলো রাখা হলো
--- যেগুলো আগে Python-এ করা হচ্ছিল বা কলামে জমিয়ে রাখা হচ্ছিল:
---
---   • বাক্সের শেষ পরিদর্শনের কত দিন হলো (আগে hives.last_inspection_days
---     কলামে জমানো ছিল, একদিন পরেই ভুল হয়ে যেত)
---   • চলতি রানী আছে কিনা ও তার বয়স (আগে hives টেবিলের কলামে)
---   • খামারি তালিকা ও ম্যাপের তথ্য (আগে Python-এ কয়েকটা query করে
---     জোড়া লাগানো হতো)
---   • এলাকার রোগের খবর (আগে হাতে ভরা outbreaks টেবিল থেকে)
---   • খামারের ফুলের তালিকা (আগে farm_flora junction-এ হাতে ভরা হতো,
---     এখন মধু সংগ্রহে যে ফুল লেখা আছে সেখান থেকে)
---
--- লাভ: হিসাব এক জায়গায়, তাই অ্যাপ আর SQL দুই দিক থেকেই একই উত্তর।
---
--- চালান:  .\db.ps1 -File sql\05_views.sql
--- দেখুন:  .\db.ps1 -File queries\03_views.sql
--- =====================================================================
+-- ০৫ — VIEW (৮টা) | দেখুন: queries\03_views.sql
 
--- ---------------------------------------------------------------------
 -- ১. v_hive_status — প্রতিটা বাক্সের চলতি অবস্থা
--- ---------------------------------------------------------------------
--- যা দেখায়: রানী আছে কিনা, রানীর বয়স, শেষ পরিদর্শনের কত দিন হলো,
--- পরিদর্শন বাকি কিনা, আর বাক্সটা এ পর্যন্ত কত মধু দিয়েছে।
---
--- LEFT JOIN দিয়ে derived table (ভেতরের GROUP BY) ব্যবহার করা হয়েছে,
--- যাতে প্রতিটা বাক্সের জন্য আলাদা করে subquery না চলে।
---
--- মৌমাছির প্রজাতি এখন hives-এরই একটা লেখা (species) — আগের
--- bee_species টেবিলের সাথে JOIN আর লাগে না।
 CREATE OR REPLACE VIEW v_hive_status AS
 SELECT h.id                                   AS hive_id,
        h.code                                 AS code,
@@ -68,27 +38,14 @@ SELECT h.id                                   AS hive_id,
               GROUP BY hive_id) hv ON hv.hive_id = h.id;
 
 
--- ---------------------------------------------------------------------
 -- ২. v_overdue_hives — যেসব বাক্সের পরিদর্শন বাকি
--- ---------------------------------------------------------------------
--- এটা একটা ভিউয়ের উপর বসানো ভিউ। উপরের হিসাব আবার লেখার দরকার নেই —
--- শুধু ছেঁকে নেওয়া।
 CREATE OR REPLACE VIEW v_overdue_hives AS
 SELECT *
   FROM v_hive_status
  WHERE inspection_overdue = 1;
 
 
--- ---------------------------------------------------------------------
 -- ৩. v_farm_summary — খামার অনুযায়ী সারাংশ (hives.html)
--- ---------------------------------------------------------------------
--- LEFT JOIN + aggregate: বাক্স নেই এমন খামারও তালিকায় থাকে (০ নিয়ে)।
--- মধু আর ফুলের নাম correlated subquery দিয়ে আনা হয়েছে, যাতে GROUP BY
--- জটিল না হয় আর সারি গুণ হয়ে না যায়।
---
--- ফুল: খামারের ফুল আর আলাদা টেবিলে (farm_flora) লেখা থাকে না। এই
--- খামারের বাক্স থেকে যত মধু তোলা হয়েছে, সেগুলোর ফুলের নাম (DISTINCT)
--- — তাই তালিকাটা সবসময় আসল সংগ্রহের সাথে মেলে।
 CREATE OR REPLACE VIEW v_farm_summary AS
 SELECT f.id                                                   AS farm_id,
        f.owner_id                                             AS owner_id,
@@ -101,8 +58,7 @@ SELECT f.id                                                   AS farm_id,
        up.name                                                AS upazila,
        di.name                                                AS district,
        COUNT(h.id)                                            AS hive_count,
-       -- SUM(শর্ত) গুনে ফেলে, কিন্তু MySQL সেটা DECIMAL হিসেবে ফেরত
-       -- দেয় — গণনা তো পূর্ণসংখ্যা, তাই CAST করে নেওয়া হলো
+       -- SUM(শর্ত) DECIMAL দেয়, গণনা পূর্ণসংখ্যা তাই CAST
        CAST(SUM(h.state = 'সবল') AS SIGNED)                    AS strong_count,
        CAST(SUM(h.state = 'দুর্বল') AS SIGNED)                 AS weak_count,
        CAST(SUM(h.state = 'রানীহীন') AS SIGNED)                AS queenless_count,
@@ -124,18 +80,7 @@ SELECT f.id                                                   AS farm_id,
           f.established_on, f.lat, f.lng, up.name, di.name;
 
 
--- ---------------------------------------------------------------------
 -- ৪. v_farmer_directory — খামারি তালিকা ও ম্যাপ
--- ---------------------------------------------------------------------
--- directory.html আর map.html-এর প্রতিটা ঘর এখান থেকে আসে। আগে এই
--- জোড়া লাগানোর কাজটা Python-এ কয়েকটা query করে হতো; এখন একটা ভিউ।
---
--- অবস্থান: খামারের নিজের coordinate না থাকলে জেলার coordinate
--- (COALESCE) — এজন্যই districts টেবিলে lat/lng রাখা হয়েছে।
---
--- খামারের নাম, ধরন, অভিজ্ঞতা আর রেটিং এখন users-এরই কলাম (আগে
--- farmer_profiles-এ ছিল), তাই আর বাড়তি JOIN নেই। ফুলের তালিকা আসে
--- খামারির সব বাক্সের মধু সংগ্রহ থেকে।
 CREATE OR REPLACE VIEW v_farmer_directory AS
 SELECT us.id                                                  AS user_id,
        us.name                                                AS name,
@@ -179,17 +124,7 @@ SELECT us.id                                                  AS user_id,
    AND us.is_active = 1;
 
 
--- ---------------------------------------------------------------------
 -- ৫. v_monthly_honey — মাসভিত্তিক মধু (dashboard.html-এর চার্ট)
--- ---------------------------------------------------------------------
--- বাংলা মাসের নাম আগে months টেবিল থেকে JOIN করে আসত। বারোটা নাম কখনো
--- বদলায় না, তাই টেবিল তুলে দিয়ে ELT(মাস নম্বর, ...) — ১ দিলে প্রথম
--- নাম, ১২ দিলে শেষটা।
---
--- ANY_VALUE কেন: ONLY_FULL_GROUP_BY চালু থাকলে MySQL GROUP BY-এর
--- বাইরের হিসাব মানে না — ELT(MONTH(...)) যে GROUP BY-এর MONTH(...)
--- থেকেই আসে, সেটা ও নিজে ধরতে পারে না। নামটা মাস নম্বর থেকেই আসে,
--- তাই প্রতিটা দলে একটাই মান; ANY_VALUE শুধু সেটা MySQL-কে জানায়।
 CREATE OR REPLACE VIEW v_monthly_honey AS
 SELECT f.owner_id                      AS owner_id,
        YEAR(hh.harvest_date)           AS yr,
@@ -209,12 +144,7 @@ SELECT f.owner_id                      AS owner_id,
  GROUP BY f.owner_id, YEAR(hh.harvest_date), MONTH(hh.harvest_date);
 
 
--- ---------------------------------------------------------------------
 -- ৬. v_area_outbreaks — গত ৩০ দিনে এলাকার রোগ (alerts.html)
--- ---------------------------------------------------------------------
--- আগে এটা হাতে ভরা `outbreaks` টেবিল ছিল — সংখ্যা পুরনো হয়ে যেত।
--- এখন পরিদর্শনের আসল তথ্য থেকে গোনা হয়, তাই সবসময় তাজা।
--- ভিউতে CURDATE() চলে (CHECK constraint-এ চলে না)।
 CREATE OR REPLACE VIEW v_area_outbreaks AS
 SELECT d.id                            AS disease_id,
        d.code                          AS disease_code,
@@ -237,15 +167,7 @@ SELECT d.id                            AS disease_id,
  GROUP BY d.id, d.code, d.name, d.risk, up.name, di.name;
 
 
--- ---------------------------------------------------------------------
 -- ৭. v_disease_symptoms — রোগ ও তার লক্ষণ এক সারিতে
--- ---------------------------------------------------------------------
--- লক্ষণ এখন disease_steps-এর সারি (kind = 'symptom'), তাই এক রোগে
--- কয়েক সারি। GROUP_CONCAT দিয়ে এক সারিতে এনে দিলে diseases.html-এর
--- কাজ সহজ হয়। নামগুলো step_no-র ক্রমে সাজানো।
--- LEFT JOIN রাখা হয়েছে যাতে লক্ষণ বসানো হয়নি এমন রোগও তালিকায় থাকে।
--- আগের symptoms টেবিলের কোড (s1, s2 …) আর নেই, তাই symptom_codes
--- কলামটাও বাদ গেছে।
 CREATE OR REPLACE VIEW v_disease_symptoms AS
 SELECT d.id                                                        AS disease_id,
        d.code                                                      AS disease_code,
@@ -263,11 +185,7 @@ SELECT d.id                                                        AS disease_id
  GROUP BY d.id, d.code, d.name, d.kind, d.risk;
 
 
--- ---------------------------------------------------------------------
 -- ৮. v_farmer_dashboard — হোমের সব সংখ্যা এক সারিতে
--- ---------------------------------------------------------------------
--- এটাও ভিউয়ের উপর ভিউ — v_hive_status থেকে পড়ে।
--- /api/dashboard/ endpoint এখান থেকেই উত্তর দেয়।
 CREATE OR REPLACE VIEW v_farmer_dashboard AS
 SELECT us.id                                                       AS owner_id,
        us.name                                                     AS owner_name,

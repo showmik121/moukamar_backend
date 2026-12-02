@@ -1,13 +1,4 @@
--- =====================================================================
--- ০৩ — VIEW
---
--- চালান:  .\db.ps1 -File queries\03_views.sql
---
--- ভিউ কী: একটা সংরক্ষিত SELECT। টেবিলের মতো ব্যবহার করা যায়
--- (WHERE, JOIN, GROUP BY সব চলে), কিন্তু ডাটা আলাদা করে জমা থাকে না —
--- প্রতিবার পড়ার সময় মূল টেবিল থেকে হিসেব হয়। তাই সংখ্যা কখনো
--- পুরনো হয় না।
--- =====================================================================
+-- ০৩ — VIEW: সংরক্ষিত SELECT, ডাটা জমায় না | চালান: .\db.ps1 -File queries\03_views.sql
 
 SELECT '===== ১. আমাদের ভিউগুলো =====' AS ধাপ;
 
@@ -29,8 +20,7 @@ SELECT TABLE_NAME AS `নাম`, TABLE_TYPE AS `ধরন`, TABLE_ROWS AS `জ�
 
 
 SELECT '===== ২. v_hive_status — প্রতিটা বাক্সের চলতি অবস্থা =====' AS ধাপ;
--- hives টেবিলে রানীর কোনো কলাম নেই, শেষ পরিদর্শনের কলামও নেই।
--- সবই অন্য টেবিল থেকে জোড়া লাগিয়ে ভিউ বানিয়ে দিচ্ছে।
+-- রানী আর শেষ পরিদর্শন hives-এ নেই, ভিউ অন্য টেবিল জোড়া লাগিয়ে আনে
 SELECT code AS কোড, state AS অবস্থা, queen AS রানী,
        last_inspection AS `শেষ পরিদর্শন`,
        days_since_inspection AS `কত দিন`,
@@ -78,8 +68,7 @@ SELECT v.code      AS বাক্স,
 
 
 SELECT '===== ৬. v_farm_summary — খামার অনুযায়ী =====' AS ধাপ;
--- "ফুল" কলাম আলাদা কোনো টেবিল থেকে নয় — এই খামারের মধু সংগ্রহে যে
--- ফুলগুলোর নাম লেখা আছে, সেগুলো (DISTINCT)
+-- ফুল আসে এই খামারের মধু সংগ্রহ থেকে (DISTINCT)
 SELECT farm_name AS খামার, district AS জেলা, upazila AS উপজেলা,
        hive_count AS `বাক্স`, strong_count AS সবল,
        weak_count AS দুর্বল, queenless_count AS রানীহীন,
@@ -113,7 +102,16 @@ SELECT yr AS বছর, month_name AS মাস, harvest_count AS `কতবা�
  ORDER BY yr, mn;
 
 
-SELECT '===== ৯. v_disease_symptoms — এক রোগের লক্ষণ এক সারিতে =====' AS ধাপ;
+SELECT '===== ৯. v_area_outbreaks — গত ৩০ দিনে এলাকার রোগ =====' AS ধাপ;
+-- পরিদর্শনের রোগ থেকে প্রতিবার গোনা, এক উপজেলায় ৩টা বা বেশি খামারে হলে alert = 1
+SELECT disease AS রোগ, risk AS ঝুঁকি, district AS জেলা, upazila AS উপজেলা,
+       farms_affected AS `খামার`, hives_affected AS `বাক্স`,
+       last_seen AS `শেষ দেখা`, IF(alert, 'হ্যাঁ', 'না') AS `সতর্কতা?`
+  FROM v_area_outbreaks
+ ORDER BY alert DESC, farms_affected DESC, disease;
+
+
+SELECT '===== ১০. v_disease_symptoms — এক রোগের লক্ষণ এক সারিতে =====' AS ধাপ;
 -- লক্ষণগুলো disease_steps-এর kind = 'symptom' সারি — GROUP_CONCAT দিয়ে এক ঘরে
 SELECT disease AS রোগ, risk AS ঝুঁকি, symptom_count AS `লক্ষণ`,
        symptom_names AS `লক্ষণগুলো`, treat_steps AS `চিকিৎসার ধাপ`
@@ -121,9 +119,8 @@ SELECT disease AS রোগ, risk AS ঝুঁকি, symptom_count AS `লক�
  ORDER BY FIELD(risk, 'high', 'mid', 'low'), disease;
 
 
-SELECT '===== ১০. ভিউ ডাটা জমায় না — সাথে সাথে বদলায় =====' AS ধাপ;
--- এটাই ভিউয়ের আসল কথা। নিচে একটা পরিদর্শন যোগ করা হচ্ছে; ভিউ
--- সাথে সাথে নতুন সংখ্যা দেখাবে, কারণ ও প্রতিবার হিসেব করে।
+SELECT '===== ১১. ভিউ ডাটা জমায় না — সাথে সাথে বদলায় =====' AS ধাপ;
+-- একটা পরিদর্শন যোগ করলে ভিউ সাথে সাথে নতুন সংখ্যা দেখায় (শেষে ROLLBACK)
 
 START TRANSACTION;
 
@@ -156,7 +153,7 @@ SELECT code AS কোড, days_since_inspection AS `কত দিন`,
   FROM v_hive_status WHERE code = 'MK-003';
 
 
-SELECT '===== ১১. ভিউয়ের ভেতরের query দেখা =====' AS ধাপ;
+SELECT '===== ১২. ভিউয়ের ভেতরের query দেখা =====' AS ধাপ;
 SELECT TABLE_NAME AS ভিউ, VIEW_DEFINITION AS `ভেতরের query`
   FROM information_schema.VIEWS
  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'v_monthly_honey';

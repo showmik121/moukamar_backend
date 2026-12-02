@@ -1,21 +1,9 @@
--- =====================================================================
--- ০১ — CHECK constraint, FOREIGN KEY ও UNIQUE কাজ করছে কিনা দেখানো
---
--- চালান:  .\db.ps1 -Force -File queries\01_constraints.sql
---
--- -Force লাগে, কারণ এই ফাইলের অর্ধেক statement **ভুল করে** লেখা —
--- ডাটাবেজ সেগুলো আটকায় কিনা সেটাই দেখার জিনিস। -Force ছাড়া প্রথম
--- ভুলেই mysql থেমে যাবে।
---
--- প্রতিটা ব্লকে: আগে ভুল চেষ্টা (ERROR আসা উচিত), তারপর সঠিকটা।
--- কিছুই স্থায়ীভাবে ঢোকে না — শেষে ROLLBACK।
--- =====================================================================
+-- ০১ — CHECK, FOREIGN KEY ও UNIQUE ভুল ডাটা আটকায় কিনা (শেষে ROLLBACK) | চালান: .\db.ps1 -Force -File queries\01_constraints.sql
 
 START TRANSACTION;
 
 SELECT '===== ১. আর্দ্রতা ৩০%-এর বেশি মধু =====' AS ধাপ;
--- hive.html এটা আটকায়। কিন্তু অ্যাপ বাইপাস করে সরাসরি SQL দিলে?
--- chk_harvest_moisture আটকাবে → ERROR 3819
+-- অ্যাপ বাইপাস করে সরাসরি SQL দিলেও chk_harvest_moisture আটকায় → ERROR 3819
 INSERT INTO harvests (hive_id, harvest_date, kg, moisture, notes, created_at)
 VALUES ((SELECT id FROM hives WHERE code = 'MK-001'), CURDATE(), 10.00, 42.0, 'ভুল আর্দ্রতা', NOW());
 
@@ -26,9 +14,7 @@ SELECT ROW_COUNT() AS `ঢুকেছে`;
 
 
 SELECT '===== ২. শূন্য বা ঋণাত্মক পরিমাণ মধু =====' AS ধাপ;
--- chk_harvest_kg_positive
--- (notes কলামটা NOT NULL আর default নেই, তাই STRICT mode-এ সব INSERT-এ
---  দিতে হয় — নাহলে CHECK-এর আগেই অন্য ভুল দেখাবে)
+-- chk_harvest_kg_positive (notes NOT NULL, তাই সব INSERT-এ দিতে হয়)
 INSERT INTO harvests (hive_id, harvest_date, kg, moisture, notes, created_at)
 VALUES ((SELECT id FROM hives WHERE code = 'MK-001'), CURDATE(), 0, 18.0, '', NOW());
 
@@ -46,9 +32,6 @@ SELECT code, frames, filled FROM hives WHERE code = 'MK-001';
 
 SELECT '===== ৪. মোবাইল নম্বরের format =====' AS ধাপ;
 -- chk_user_phone_format — frontend-এর /^01[3-9]\d{8}$/ নিয়মটাই
--- (খামারির কলামগুলো — farm_name, farm_type, experience_years, rating,
---  main_crop — এখন users-এই, NOT NULL, আর ডাটাবেজে default নেই
---  (Django default শুধু Python-এ রাখে)। তাই সরাসরি INSERT-এ সব দিতে হয়।)
 INSERT INTO users (phone, name, role, password, is_active, is_staff, is_superuser,
                    farm_name, farm_type, experience_years, rating, main_crop, created_at)
 VALUES ('0171234', 'ছোট নম্বর', 'farmer', 'x', 1, 0, 0, '', 'স্থায়ী', 0, 0, '', NOW());
@@ -94,9 +77,7 @@ UPDATE queens SET removed_on = DATE_SUB(installed_on, INTERVAL 10 DAY)
 
 
 SELECT '===== ৯. বাংলাদেশের বাইরের অবস্থান =====' AS ধাপ;
--- chk_farm_point_in_bd — ম্যাপে ভুল জায়গায় পিন আটকায়
--- (MySQL যে টেবিল বদলাচ্ছে সেটাকেই subquery-তে সরাসরি পড়তে দেয় না —
---  ERROR 1093। derived table-এ মুড়ে দিলে চলে।)
+-- chk_farm_point_in_bd — বাংলাদেশের বাইরের পিন আটকায় (derived table, নাহলে ERROR 1093)
 UPDATE farms SET lat = 48.8566, lng = 2.3522
  WHERE id = (SELECT x FROM (SELECT MIN(id) AS x FROM farms) AS t);
 
@@ -133,13 +114,7 @@ DELETE FROM upazilas WHERE id = (SELECT upazila_id FROM farms LIMIT 1);
 
 
 SELECT '===== ১৫. CASCADE — খামার মুছলে বাক্সও যায় =====' AS ধাপ;
--- hives.farm_id-তে on_delete=CASCADE, তাই খামার মুছলে তার বাক্স,
--- বাক্সের রানী, পরিদর্শন আর মধু সংগ্রহ — সব একসাথে মুছে যায়।
--- ব্যতিক্রম বাক্সের ইতিহাস (hive_events): ওখানে SET NULL, তাই ঘটনাগুলো
--- থেকে যায়, শুধু hive_id ফাঁকা হয়।
--- (লক্ষ করুন: FOREIGN KEY-র CASCADE-এ মোছা সারিতে MySQL trigger চালায়
---  না — তাই এখানে বাক্সগুলোর 'delete' ঘটনা লেখা হয় না। অ্যাপ দিয়ে
---  মুছলে Django বাক্সগুলো আলাদা করে মোছে, তখন trigger চলে।)
+-- খামার মুছলে বাক্স, রানী, পরিদর্শন, মধু সব যায় (CASCADE), ইতিহাস থাকে (SET NULL)
 SELECT COUNT(*) AS `আগে বাক্স` FROM hives;
 SELECT COUNT(*) AS `আগে বাক্সহীন ঘটনা` FROM hive_events WHERE hive_id IS NULL;
 DELETE FROM farms WHERE id = (SELECT x FROM (SELECT MIN(id) AS x FROM farms) AS t);
@@ -157,9 +132,7 @@ SELECT name AS ফুল, bloom_from AS `থেকে`, bloom_to AS `পর্�
   FROM flora WHERE name = 'সরিষা';
 
 
--- =====================================================================
 -- কিছুই রাখা হলো না
--- =====================================================================
 ROLLBACK;
 
 SELECT '===== ROLLBACK হয়েছে — ডাটাবেজ আগের মতোই =====' AS ধাপ;

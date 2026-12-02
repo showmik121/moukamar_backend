@@ -109,7 +109,7 @@ frontend-এর লগ ইন পাতার "demo তথ্য বসান" �
 
 | ফাইল | কী দেখায় |
 |---|---|
-| `00_inspect.sql` | ডাটাবেজে কী আছে — টেবিল, ভিউ, procedure, trigger, FK, CHECK, index |
+| `00_inspect.sql` | ডাটাবেজে কী আছে — টেবিল (আমাদের ১৫টা + Django-র ৯টা), ভিউ, procedure, trigger, FK, CHECK, index, অ্যাপের ব্যবহারকারী |
 | `01_constraints.sql` | CHECK, FOREIGN KEY ও UNIQUE আসলেই ভুল ডাটা আটকায় (অনেকগুলো ভুল চেষ্টা, শেষে ROLLBACK) |
 | `02_indexes.sql` | EXPLAIN — FULLTEXT বনাম LIKE, covering index, আর ৫০,০০০ সারিতে index-এর আগে-পরে |
 | `03_views.sql` | ৮টা ভিউ, ভিউয়ের উপর ভিউ, ভিউ-টেবিল JOIN, আর ভিউ যে ডাটা জমায় না তার হাতে-কলমে প্রমাণ |
@@ -238,10 +238,16 @@ moukamar_backend/
 │   ├── farms/       # farms, hives, queens, hive_events, inspections, inspection_diseases, harvests
 │   ├── alerts/      # spray_alerts, notifications
 │   ├── trust/       # middleware — "কে বদলাল" (@app_user_id)
+│   ├── dbschema/    # migration — sql/ ফোল্ডারের ফাইলগুলো চালায়
+│   ├── community/   # শুধু পুরনো migration-এর ইতিহাস (ফিচারটা বাদ)
 │   └── common.py    # বাংলা সংখ্যা ও তারিখ
-├── sql/             # ডিজাইন, CHECK, index, view, function, procedure, trigger, event, seed
-│   └── legacy/      # পুরনো ৩০ টেবিলের SQL — migration 0001–0011-এর জন্য
+├── moukhamar/       # Django settings ও URL
+├── sql/             # ডিজাইন, CHECK, index, view, function, procedure, trigger, event, seed, user
+│   └── legacy/      # পুরনো ৩০ টেবিলের SQL — migration 0001–0011-এর জন্য, মোছা যাবে না
 ├── queries/         # topic অনুযায়ী query — viva-র জন্য
+├── docs/            # রিপোর্ট ও প্রেজেন্টেশন
+├── deploy/          # অনলাইন সার্ভারে চালু হওয়ার ধাপ (Dockerfile-এর সাথে)
 ├── db.ps1           # SQL চালানোর সহজ উপায়
+├── run-backend.bat  # double-click করে লোকাল সার্ভার চালু
 └── verify_api.py    # পুরো API একবারে যাচাই
 ```
